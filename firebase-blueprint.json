@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record storing authenticated user details and role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "A work opportunity posted on Online Work across freelancing, office, or local skilled categories.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "titleBn": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["online-freelancing", "office-general", "local-skilled"]
+        },
+        "subSkill": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "workType": {
+          "type": "string",
+          "enum": ["online-remote", "local-district"]
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "budgetOrSalary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "descriptionBn": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "companyOrClient": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactMethod": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "subSkill",
+        "workType",
+        "district",
+        "budgetOrSalary",
+        "description",
+        "companyOrClient",
+        "contactMethod",
+        "status",
+        "authorId",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SkillProfile": {
+      "title": "SkillProfile",
+      "description": "Skilled worker or freelancer showcase profile.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "nameBn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mainSkill": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["online-freelancing", "office-general", "local-skilled"]
+        },
+        "experience": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "expectedRate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "bioBn": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "portfolioUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "contactWhatsapp": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "status": {
+          "type": "string",
+          "enum": ["approved", "pending", "rejected"]
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "mainSkill",
+        "category",
+        "experience",
+        "expectedRate",
+        "district",
+        "bio",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Explicit admin membership document keyed by admin UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account documents."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobListing" },
+      "description": "Moderated job and freelance project listings."
+    },
+    "/skillProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SkillProfile" },
+      "description": "Freelancer and skilled worker showcase profiles."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Database-backed admin authorization list."
+    }
+  }
+}

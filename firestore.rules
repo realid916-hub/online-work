@@ -1,0 +1,252 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'mda413699@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyString(data.displayName, 1, 100)
+        && data.email is string && data.email.size() <= 160
+        && isOptionalString(data, 'photoURL', 500)
+        && data.role in ['member', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobListing(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'subSkill', 'workType', 'district',
+        'budgetOrSalary', 'description', 'companyOrClient', 'contactMethod',
+        'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
+        'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
+        'contactMethod', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+      ])
+      && isNonEmptyString(data.title, 3, 140)
+      && isOptionalString(data, 'titleBn', 140)
+      && data.category in ['online-freelancing', 'office-general', 'local-skilled']
+      && isNonEmptyString(data.subSkill, 2, 80)
+      && data.workType in ['online-remote', 'local-district']
+      && isNonEmptyString(data.district, 2, 60)
+      && isNonEmptyString(data.budgetOrSalary, 2, 80)
+      && isNonEmptyString(data.description, 10, 2000)
+      && isOptionalString(data, 'descriptionBn', 2000)
+      && isNonEmptyString(data.companyOrClient, 2, 120)
+      && isNonEmptyString(data.contactMethod, 3, 140)
+      && data.status in ['pending', 'approved', 'rejected']
+      && isValidId(data.authorId)
+      && isNonEmptyString(data.authorName, 1, 100)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSkillProfile(data) {
+      return data.keys().hasAll([
+        'name', 'mainSkill', 'category', 'experience', 'expectedRate',
+        'district', 'bio', 'status', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
+        'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
+        'contactPhone', 'contactWhatsapp', 'contactEmail',
+        'status', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && isNonEmptyString(data.name, 2, 100)
+      && isOptionalString(data, 'nameBn', 100)
+      && isOptionalString(data, 'avatarUrl', 500)
+      && isNonEmptyString(data.mainSkill, 2, 100)
+      && data.category in ['online-freelancing', 'office-general', 'local-skilled']
+      && isNonEmptyString(data.experience, 1, 60)
+      && isNonEmptyString(data.expectedRate, 2, 80)
+      && isNonEmptyString(data.district, 2, 60)
+      && isNonEmptyString(data.bio, 10, 1500)
+      && isOptionalString(data, 'bioBn', 1500)
+      && isOptionalString(data, 'portfolioUrl', 300)
+      && isOptionalString(data, 'contactPhone', 60)
+      && isOptionalString(data, 'contactWhatsapp', 60)
+      && isOptionalString(data, 'contactEmail', 140)
+      && data.status in ['approved', 'pending', 'rejected']
+      && isValidId(data.authorId)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['email', 'grantedAt'])
+        && data.keys().hasOnly(['email', 'grantedAt'])
+        && data.email is string && data.email.size() <= 160
+        && data.grantedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Accounts (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'member' || isAdmin());
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin Membership Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() && isValidAdminMarker(incoming()) && incoming().grantedAt == request.time;
+      allow update: if isValidId(adminUid) && isAdmin() && isValidAdminMarker(incoming());
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Job & Freelance Listings
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && (
+        existing().status == 'approved'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if existing().status == 'approved'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(jobId)
+        && isValidJobListing(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
+      allow update: if isEmailVerified()
+        && isValidId(jobId)
+        && isValidJobListing(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().authorId == request.auth.uid
+            && existing().status != 'rejected'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
+              'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
+              'contactMethod', 'updatedAt'
+            ]))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'title', 'titleBn', 'category', 'subSkill', 'workType',
+              'district', 'budgetOrSalary', 'description', 'descriptionBn',
+              'companyOrClient', 'contactMethod', 'updatedAt'
+            ]))
+        );
+      allow delete: if isEmailVerified() && isValidId(jobId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Skilled Worker & Freelancer Profiles
+    match /skillProfiles/{profileId} {
+      allow get: if isValidId(profileId) && (
+        existing().status == 'approved'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if existing().status == 'approved'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(profileId)
+        && isValidSkillProfile(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status == 'approved';
+      allow update: if isEmailVerified()
+        && isValidId(profileId)
+        && isValidSkillProfile(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().authorId == request.auth.uid
+            && existing().status != 'rejected'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
+              'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
+              'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
+            ]))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
+              'experience', 'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
+              'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
+            ]))
+        );
+      allow delete: if isEmailVerified() && isValidId(profileId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+  }
+}

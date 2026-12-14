@@ -1,0 +1,6 @@
+{
+  "name": "Online Work — Freelancing, Skills & Jobs",
+  "description": "Online Work (অনলাইন ওয়ার্ক): A bilingual Bangla & English marketplace connecting Bangladeshi online freelancers, office professionals, and local skilled workers with verified opportunities and AI career tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
