@@ -6,6 +6,7 @@ import {
   type CareerHelperResult,
   type WorkCategory,
 } from '../types';
+import { generateCareerMaterials } from '../services/careerHelperService';
 
 interface AiCareerHelperViewProps {
   onApplyToProfile: (payload: {
@@ -34,26 +35,23 @@ export function AiCareerHelperView({ onApplyToProfile }: AiCareerHelperViewProps
 
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmed = skillsInput.trim();
+    if (trimmed.length < 4) {
+      setError('Please describe your skills in at least 4 characters (দয়া করে আপনার দক্ষতা সম্পর্কে কয়েকটি শব্দ লিখুন)।');
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
-      const response = await fetch('/api/career-helper', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          skillsInput,
-          experience,
-          district,
-          targetCategory: targetCategory === 'auto' ? '' : targetCategory,
-        }),
+      const data = await generateCareerMaterials({
+        skillsInput: trimmed,
+        experience,
+        district,
+        targetCategory,
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to generate career materials.');
-      }
-      setResult(data as CareerHelperResult);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach AI Career Helper.');
+      setResult(data);
+    } catch {
+      setError('Could not generate career materials right now. Please try again.');
     } finally {
       setLoading(false);
     }

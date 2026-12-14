@@ -43,7 +43,7 @@ service cloud.firestore {
     }
 
     function isOptionalString(data, field, maxLen) {
-      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
     }
 
     // --- Validation Blueprints ---
@@ -132,7 +132,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isEmailVerified()
+      allow create: if isSignedIn()
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserAccount(incoming())
@@ -140,7 +140,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (incoming().role == 'member' || isAdmin());
-      allow update: if isEmailVerified()
+      allow update: if isSignedIn()
         && isValidId(userId)
         && isValidUserAccount(incoming())
         && incoming().uid == existing().uid
@@ -175,14 +175,14 @@ service cloud.firestore {
       allow list: if existing().status == 'approved'
         || (isSignedIn() && existing().authorId == request.auth.uid)
         || isAdmin();
-      allow create: if isEmailVerified()
+      allow create: if isSignedIn()
         && isValidId(jobId)
         && isValidJobListing(incoming())
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
-      allow update: if isEmailVerified()
+      allow update: if isSignedIn()
         && isValidId(jobId)
         && isValidJobListing(incoming())
         && incoming().authorId == existing().authorId
@@ -204,7 +204,7 @@ service cloud.firestore {
               'companyOrClient', 'contactMethod', 'updatedAt'
             ]))
         );
-      allow delete: if isEmailVerified() && isValidId(jobId) && (existing().authorId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(jobId) && (existing().authorId == request.auth.uid || isAdmin());
     }
 
     // Skilled Worker & Freelancer Profiles
@@ -217,14 +217,14 @@ service cloud.firestore {
       allow list: if existing().status == 'approved'
         || (isSignedIn() && existing().authorId == request.auth.uid)
         || isAdmin();
-      allow create: if isEmailVerified()
+      allow create: if isSignedIn()
         && isValidId(profileId)
         && isValidSkillProfile(incoming())
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && incoming().status == 'approved';
-      allow update: if isEmailVerified()
+      allow update: if isSignedIn()
         && isValidId(profileId)
         && isValidSkillProfile(incoming())
         && incoming().authorId == existing().authorId
@@ -246,7 +246,7 @@ service cloud.firestore {
               'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))
         );
-      allow delete: if isEmailVerified() && isValidId(profileId) && (existing().authorId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(profileId) && (existing().authorId == request.auth.uid || isAdmin());
     }
   }
 }

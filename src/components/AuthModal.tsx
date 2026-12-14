@@ -60,18 +60,10 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     try {
       if (mode === 'signup') {
         await registerWithEmail(name, email.trim(), password);
-        setInfoMessage(
-          'Account created! A verification email has been sent to your inbox. Please verify your email before posting jobs or profiles.'
-        );
+        onClose();
       } else {
-        const user = await signInWithEmail(email.trim(), password);
-        if (!user.emailVerified) {
-          setInfoMessage(
-            'Signed in! Please verify your email via the link sent to your inbox so you can post jobs and profiles.'
-          );
-        } else {
-          onClose();
-        }
+        await signInWithEmail(email.trim(), password);
+        onClose();
       }
     } catch (err) {
       setError(mapAuthError(err));

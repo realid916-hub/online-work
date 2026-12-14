@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -15,15 +16,24 @@ import {
   getDocFromServer,
   getDoc,
   setDoc,
+  updateDoc,
   serverTimestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { ADMIN_EMAIL } from './types';
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+
+let cachedAI: AI | null = null;
+export function getFirebaseAI(): AI {
+  if (!cachedAI) {
+    cachedAI = getAI(app, { backend: new GoogleAIBackend() });
+  }
+  return cachedAI;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -90,39 +100,66 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
-export async function syncUserDocument() {
-  const user = auth.currentUser;
-  if (!user || !user.emailVerified) return;
+let inFlightUserSync: Promise<void> | null = null;
 
-  const userRef = doc(db, 'users', user.uid);
-  try {
-    const snap = await getDoc(userRef);
-    const isOwnerAdmin = user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        uid: user.uid,
-        displayName: (user.displayName || user.email?.split('@')[0] || 'User').slice(0, 100),
-        email: (user.email || '').slice(0, 160),
-        photoURL: (user.photoURL || '').slice(0, 500),
-        role: isOwnerAdmin ? 'admin' : 'member',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await setDoc(
-        userRef,
-        {
-          displayName: (user.displayName || snap.data().displayName || 'User').slice(0, 100),
-          email: (user.email || snap.data().email || '').slice(0, 160),
-          photoURL: (user.photoURL || '').slice(0, 500),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+export async function syncUserDocument(): Promise<void> {
+  if (inFlightUserSync) {
+    return inFlightUserSync;
   }
+
+  inFlightUserSync = (async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const userRef = doc(db, 'users', user.uid);
+    try {
+      const snap = await getDoc(userRef);
+      const isOwnerAdmin =
+        user.emailVerified &&
+        user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      const nonEmptyPhoto =
+        typeof user.photoURL === 'string' && user.photoURL.trim().length > 0
+          ? user.photoURL.trim().slice(0, 500)
+          : null;
+
+      if (!snap.exists()) {
+        const createPayload: Record<string, unknown> = {
+          uid: user.uid,
+          displayName: (user.displayName || user.email?.split('@')[0] || 'User').slice(0, 100),
+          email: (user.email || '').slice(0, 160),
+          role: isOwnerAdmin ? 'admin' : 'member',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (nonEmptyPhoto) {
+          createPayload.photoURL = nonEmptyPhoto;
+        }
+        await setDoc(userRef, createPayload);
+      } else {
+        const existingData = snap.data();
+        const updatePayload: Record<string, unknown> = {
+          displayName: (
+            user.displayName ||
+            existingData.displayName ||
+            user.email?.split('@')[0] ||
+            'User'
+          ).slice(0, 100),
+          email: (user.email || existingData.email || '').slice(0, 160),
+          updatedAt: serverTimestamp(),
+        };
+        if (nonEmptyPhoto) {
+          updatePayload.photoURL = nonEmptyPhoto;
+        }
+        await updateDoc(userRef, updatePayload);
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+    }
+  })().finally(() => {
+    inFlightUserSync = null;
+  });
+
+  return inFlightUserSync;
 }
 
 export async function signInWithGoogle() {
@@ -133,9 +170,7 @@ export async function signInWithGoogle() {
 
 export async function signInWithEmail(email: string, password: string) {
   const credential = await signInWithEmailAndPassword(auth, email, password);
-  if (credential.user.emailVerified) {
-    await syncUserDocument();
-  }
+  await syncUserDocument();
   return credential.user;
 }
 
@@ -144,7 +179,12 @@ export async function registerWithEmail(name: string, email: string, password: s
   if (name.trim()) {
     await updateProfile(credential.user, { displayName: name.trim().slice(0, 100) });
   }
-  await sendEmailVerification(credential.user);
+  await syncUserDocument();
+  try {
+    await sendEmailVerification(credential.user);
+  } catch {
+    // Verification email sending is optional if provider settings restrict it
+  }
   return credential.user;
 }
 

@@ -161,11 +161,11 @@ export interface CreateJobInput {
 
 export async function createJobListing(input: CreateJobInput): Promise<string> {
   const user = auth.currentUser;
-  if (!user || !user.emailVerified) {
-    throw new Error('Verified sign-in is required to post a job.');
+  if (!user) {
+    throw new Error('Sign-in is required to post a job.');
   }
 
-  const isAdminUser = user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  const isAdminUser = user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
   const payload: Record<string, unknown> = {
     title: input.title.trim().slice(0, FIELD_LIMITS.titleMax),
     category: input.category,
@@ -339,8 +339,8 @@ export interface UpsertSkillProfileInput {
 
 export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promise<string> {
   const user = auth.currentUser;
-  if (!user || !user.emailVerified) {
-    throw new Error('Verified sign-in is required to publish a skill profile.');
+  if (!user) {
+    throw new Error('Sign-in is required to publish a skill profile.');
   }
 
   const profileId = input.existingId || `profile_${user.uid}`;

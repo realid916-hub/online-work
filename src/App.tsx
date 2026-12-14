@@ -118,7 +118,7 @@ function OnlineWorkApp() {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
-      if (nextUser && nextUser.emailVerified) {
+      if (nextUser) {
         await syncUserDocument();
       }
       await loadUserData(nextUser);
