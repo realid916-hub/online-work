@@ -40,6 +40,11 @@ interface PostWorkSkillViewProps {
   onDataChanged: () => Promise<void>;
 }
 
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-600';
+
+const LABEL_CLASS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
+
 export function PostWorkSkillView({
   user,
   myJobs,
@@ -60,6 +65,9 @@ export function PostWorkSkillView({
   const [jobBudget, setJobBudget] = useState('');
   const [jobCompany, setJobCompany] = useState('');
   const [jobContact, setJobContact] = useState('');
+  const [jobPhone, setJobPhone] = useState('');
+  const [jobWhatsapp, setJobWhatsapp] = useState('');
+  const [jobEmail, setJobEmail] = useState('');
   const [jobDescription, setJobDescription] = useState('');
   const [jobDescriptionBn, setJobDescriptionBn] = useState('');
 
@@ -134,12 +142,18 @@ export function PostWorkSkillView({
         descriptionBn: jobDescriptionBn,
         companyOrClient: jobCompany,
         contactMethod: jobContact,
+        contactPhone: jobPhone,
+        contactWhatsapp: jobWhatsapp,
+        contactEmail: jobEmail,
       });
       setJobTitle('');
       setJobTitleBn('');
       setJobBudget('');
       setJobCompany('');
       setJobContact('');
+      setJobPhone('');
+      setJobWhatsapp('');
+      setJobEmail('');
       setJobDescription('');
       setJobDescriptionBn('');
       await onDataChanged();
@@ -237,23 +251,23 @@ export function PostWorkSkillView({
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Post Work or Showcase Your Skill · কাজ বা দক্ষতা পোস্ট করুন
         </h1>
-        <p className="text-sm sm:text-base text-slate-600">
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
           Publish a freelance/local job opening for moderation, or create your public Skill Profile so clients can hire you directly.
         </p>
       </div>
 
       {/* Auth Gate */}
       {!user ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
-          <UserCheck className="w-10 h-10 text-emerald-700 mx-auto" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-4">
+          <UserCheck className="w-10 h-10 text-emerald-700 dark:text-emerald-400 mx-auto" />
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Sign in to post jobs or create your Skill Profile
             </h2>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">
+            <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
               কাজের বিজ্ঞাপন দিতে বা নিজের দক্ষ কর্মী প্রোফাইল তৈরি করতে অনুগ্রহ করে গুগল বা ইমেইল দিয়ে সাইন ইন করুন।
             </p>
           </div>
@@ -268,10 +282,10 @@ export function PostWorkSkillView({
       ) : (
         <>
           {!user.emailVerified && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/70 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
-                <MailCheck className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-900">
+                <MailCheck className="w-4 h-4 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-900 dark:text-amber-200">
                   Tip: Verify your email (<strong>{user.email}</strong>) via the link in your inbox for full account recovery.
                 </p>
               </div>
@@ -280,7 +294,7 @@ export function PostWorkSkillView({
                   type="button"
                   disabled={verifying}
                   onClick={handleRefreshVerification}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`w-3 h-3 ${verifying ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
@@ -289,15 +303,16 @@ export function PostWorkSkillView({
                   type="button"
                   disabled={verifying}
                   onClick={handleResendEmail}
-                  className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer disabled:opacity-60"
+                  className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-semibold text-amber-950 dark:text-amber-200 hover:bg-amber-100 cursor-pointer disabled:opacity-60"
                 >
                   Resend Link
                 </button>
               </div>
             </div>
           )}
+
           {/* Mode Switcher */}
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg">
             <button
               type="button"
               onClick={() => {
@@ -306,8 +321,8 @@ export function PostWorkSkillView({
               }}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 formTab === 'job'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Briefcase className="w-4 h-4" />
@@ -321,13 +336,15 @@ export function PostWorkSkillView({
               }}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 formTab === 'profile'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <UserCheck className="w-4 h-4" />
               <span>
-                {existingProfile ? 'Edit Skill Profile · প্রোফাইল আপডেট' : 'Create Skill Profile · দক্ষ কর্মী প্রোফাইল'}
+                {existingProfile
+                  ? 'Edit Skill Profile · প্রোফাইল আপডেট'
+                  : 'Create Skill Profile · দক্ষ কর্মী প্রোফাইল'}
               </span>
             </button>
           </div>
@@ -337,14 +354,14 @@ export function PostWorkSkillView({
               role="status"
               className={`flex items-start gap-2.5 p-4 rounded-xl border text-sm ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                  : 'bg-red-50 border-red-200 text-red-900'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200'
+                  : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200'
               }`}
             >
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+                <AlertCircle className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -353,13 +370,11 @@ export function PostWorkSkillView({
           {formTab === 'job' ? (
             <form
               onSubmit={handleJobSubmit}
-              className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Job Title (English) *
-                  </label>
+                  <label className={LABEL_CLASS}>Job Title (English) *</label>
                   <input
                     type="text"
                     required
@@ -368,29 +383,25 @@ export function PostWorkSkillView({
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
                     placeholder="e.g. Need Graphic Designer for Social Posts"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Job Title in Bangla (ঐচ্ছিক)
-                  </label>
+                  <label className={LABEL_CLASS}>Job Title in Bangla (ঐচ্ছিক)</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.titleMax}
                     value={jobTitleBn}
                     onChange={(e) => setJobTitleBn(e.target.value)}
                     placeholder="যেমন: সোশ্যাল মিডিয়ার জন্য গ্রাফিক ডিজাইনার প্রয়োজন"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Category *
-                  </label>
+                  <label className={LABEL_CLASS}>Category *</label>
                   <select
                     value={jobCategory}
                     onChange={(e) => {
@@ -400,7 +411,7 @@ export function PostWorkSkillView({
                         WORK_CATEGORIES.find((c) => c.id === nextCat)?.subSkills[0] || '';
                       setJobSubSkill(firstSub);
                     }}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     {WORK_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -411,13 +422,11 @@ export function PostWorkSkillView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Specific Skill / Role *
-                  </label>
+                  <label className={LABEL_CLASS}>Specific Skill / Role *</label>
                   <select
                     value={jobSubSkill}
                     onChange={(e) => setJobSubSkill(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     {selectedCategoryMeta.subSkills.map((s) => (
                       <option key={s} value={s}>
@@ -428,13 +437,11 @@ export function PostWorkSkillView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Work Type *
-                  </label>
+                  <label className={LABEL_CLASS}>Work Type *</label>
                   <select
                     value={jobWorkType}
                     onChange={(e) => setJobWorkType(e.target.value as WorkType)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     <option value="online-remote">Online Remote</option>
                     <option value="local-district">Local District</option>
@@ -444,13 +451,11 @@ export function PostWorkSkillView({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    District / Location *
-                  </label>
+                  <label className={LABEL_CLASS}>District / Location *</label>
                   <select
                     value={jobDistrict}
                     onChange={(e) => setJobDistrict(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     {DISTRICTS.map((d) => (
                       <option key={d} value={d}>
@@ -460,9 +465,7 @@ export function PostWorkSkillView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Budget or Salary *
-                  </label>
+                  <label className={LABEL_CLASS}>Budget or Salary *</label>
                   <input
                     type="text"
                     required
@@ -471,13 +474,11 @@ export function PostWorkSkillView({
                     value={jobBudget}
                     onChange={(e) => setJobBudget(e.target.value)}
                     placeholder="e.g. ৳15,000 - ৳22,000 / mo"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Company / Client Name *
-                  </label>
+                  <label className={LABEL_CLASS}>Company / Client Name *</label>
                   <input
                     type="text"
                     required
@@ -486,15 +487,13 @@ export function PostWorkSkillView({
                     value={jobCompany}
                     onChange={(e) => setJobCompany(e.target.value)}
                     placeholder="e.g. Cumilla Creative Agency"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Contact Phone / WhatsApp / Email *
-                </label>
+                <label className={LABEL_CLASS}>Primary Contact Summary *</label>
                 <input
                   type="text"
                   required
@@ -503,15 +502,49 @@ export function PostWorkSkillView({
                   value={jobContact}
                   onChange={(e) => setJobContact(e.target.value)}
                   placeholder="e.g. WhatsApp: +880 17XXXXXXXX · hr@company.com"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className={INPUT_CLASS}
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>WhatsApp (1-Tap Button, ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.phoneMax}
+                    value={jobWhatsapp}
+                    onChange={(e) => setJobWhatsapp(e.target.value)}
+                    placeholder="+880 17XX-XXXXXX"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Phone (1-Tap Call, ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.phoneMax}
+                    value={jobPhone}
+                    onChange={(e) => setJobPhone(e.target.value)}
+                    placeholder="+880 17XX-XXXXXX"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Email (1-Tap Mail, ঐচ্ছিক)</label>
+                  <input
+                    type="email"
+                    maxLength={FIELD_LIMITS.emailMax}
+                    value={jobEmail}
+                    onChange={(e) => setJobEmail(e.target.value)}
+                    placeholder="jobs@company.com"
+                    className={INPUT_CLASS}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Work Details (English) *
-                  </label>
+                  <label className={LABEL_CLASS}>Work Details (English) *</label>
                   <textarea
                     required
                     rows={4}
@@ -520,26 +553,24 @@ export function PostWorkSkillView({
                     value={jobDescription}
                     onChange={(e) => setJobDescription(e.target.value)}
                     placeholder="Describe responsibilities, required skills, and timeline..."
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Work Details in Bangla (ঐচ্ছিক)
-                  </label>
+                  <label className={LABEL_CLASS}>Work Details in Bangla (ঐচ্ছিক)</label>
                   <textarea
                     rows={4}
                     maxLength={FIELD_LIMITS.descriptionMax}
                     value={jobDescriptionBn}
                     onChange={(e) => setJobDescriptionBn(e.target.value)}
                     placeholder="কাজের বিবরণ, যোগ্যতা ও সময়সীমা বাংলায় লিখতে পারেন..."
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 pt-2">
-                <p className="text-xs text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Jobs are reviewed by the site owner before going live to prevent spam.
                 </p>
                 <button
@@ -554,13 +585,11 @@ export function PostWorkSkillView({
           ) : (
             <form
               onSubmit={handleProfileSubmit}
-              className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Your Full Name (English) *
-                  </label>
+                  <label className={LABEL_CLASS}>Your Full Name (English) *</label>
                   <input
                     type="text"
                     required
@@ -569,29 +598,25 @@ export function PostWorkSkillView({
                     value={profName}
                     onChange={(e) => setProfName(e.target.value)}
                     placeholder="e.g. Tariqul Islam"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Name in Bangla (ঐচ্ছিক)
-                  </label>
+                  <label className={LABEL_CLASS}>Name in Bangla (ঐচ্ছিক)</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.nameMax}
                     value={profNameBn}
                     onChange={(e) => setProfNameBn(e.target.value)}
                     placeholder="যেমন: তারিকুল ইসলাম"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Main Skill / Title *
-                  </label>
+                  <label className={LABEL_CLASS}>Main Skill / Title *</label>
                   <input
                     type="text"
                     required
@@ -600,17 +625,15 @@ export function PostWorkSkillView({
                     value={profMainSkill}
                     onChange={(e) => setProfMainSkill(e.target.value)}
                     placeholder="e.g. Graphic Designer & Video Editor"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Category *
-                  </label>
+                  <label className={LABEL_CLASS}>Category *</label>
                   <select
                     value={profCategory}
                     onChange={(e) => setProfCategory(e.target.value as WorkCategory)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     {WORK_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -623,9 +646,7 @@ export function PostWorkSkillView({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Experience *
-                  </label>
+                  <label className={LABEL_CLASS}>Experience *</label>
                   <input
                     type="text"
                     required
@@ -634,13 +655,11 @@ export function PostWorkSkillView({
                     value={profExperience}
                     onChange={(e) => setProfExperience(e.target.value)}
                     placeholder="e.g. 3 Years"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Expected Rate / Salary *
-                  </label>
+                  <label className={LABEL_CLASS}>Expected Rate / Salary *</label>
                   <input
                     type="text"
                     required
@@ -649,17 +668,15 @@ export function PostWorkSkillView({
                     value={profExpectedRate}
                     onChange={(e) => setProfExpectedRate(e.target.value)}
                     placeholder="e.g. ৳18,000/mo or $10/hr"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    District *
-                  </label>
+                  <label className={LABEL_CLASS}>District *</label>
                   <select
                     value={profDistrict}
                     onChange={(e) => setProfDistrict(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   >
                     {DISTRICTS.filter((d) => d !== 'All Bangladesh').map((d) => (
                       <option key={d} value={d}>
@@ -672,9 +689,7 @@ export function PostWorkSkillView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Professional Bio (English) *
-                  </label>
+                  <label className={LABEL_CLASS}>Professional Bio (English) *</label>
                   <textarea
                     required
                     rows={4}
@@ -683,78 +698,68 @@ export function PostWorkSkillView({
                     value={profBio}
                     onChange={(e) => setProfBio(e.target.value)}
                     placeholder="Describe your experience, tools, and strengths..."
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Bio in Bangla (ঐচ্ছিক)
-                  </label>
+                  <label className={LABEL_CLASS}>Bio in Bangla (ঐচ্ছিক)</label>
                   <textarea
                     rows={4}
                     maxLength={FIELD_LIMITS.bioMax}
                     value={profBioBn}
                     onChange={(e) => setProfBioBn(e.target.value)}
                     placeholder="আপনার দক্ষতা ও অভিজ্ঞতা বাংলায় লিখুন..."
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Portfolio URL (ঐচ্ছিক)
-                  </label>
+                  <label className={LABEL_CLASS}>Portfolio URL (ঐচ্ছিক)</label>
                   <input
                     type="url"
                     maxLength={FIELD_LIMITS.portfolioMax}
                     value={profPortfolio}
                     onChange={(e) => setProfPortfolio(e.target.value)}
                     placeholder="https://behance.net/yourname"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Contact Phone
-                  </label>
+                  <label className={LABEL_CLASS}>Contact Phone</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.phoneMax}
                     value={profPhone}
                     onChange={(e) => setProfPhone(e.target.value)}
                     placeholder="+880 17XX-XXXXXX"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    WhatsApp Number
-                  </label>
+                  <label className={LABEL_CLASS}>WhatsApp Number</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.phoneMax}
                     value={profWhatsapp}
                     onChange={(e) => setProfWhatsapp(e.target.value)}
                     placeholder="+880 17XX-XXXXXX"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Public Contact Email
-                  </label>
+                  <label className={LABEL_CLASS}>Public Contact Email</label>
                   <input
                     type="email"
                     maxLength={FIELD_LIMITS.emailMax}
                     value={profEmail}
                     onChange={(e) => setProfEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
@@ -777,8 +782,8 @@ export function PostWorkSkillView({
 
           {/* User's Own Submissions */}
           {(myJobs.length > 0 || myProfiles.length > 0) && (
-            <section className="space-y-4 pt-4 border-t border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900">
+            <section className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Your Submissions · আপনার পোস্টসমূহ
               </h2>
 
@@ -786,24 +791,26 @@ export function PostWorkSkillView({
                 {myJobs.map((job) => (
                   <div
                     key={job.id}
-                    className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-0.5">
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         Job Post ·{' '}
                         <span
                           className={`font-semibold ${
                             job.status === 'approved'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : job.status === 'rejected'
-                              ? 'text-red-700'
-                              : 'text-amber-700'
+                              ? 'text-red-700 dark:text-red-400'
+                              : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           Status: {job.status}
                         </span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900">{job.title}</h3>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {job.title}
+                      </h3>
                     </div>
                     <button
                       type="button"
@@ -811,7 +818,7 @@ export function PostWorkSkillView({
                         await deleteJobListing(job.id);
                         await onDataChanged();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 self-start sm:self-auto cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/70 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 self-start sm:self-auto cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete</span>
@@ -822,16 +829,16 @@ export function PostWorkSkillView({
                 {myProfiles.map((prof) => (
                   <div
                     key={prof.id}
-                    className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-0.5">
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         Skill Profile ·{' '}
-                        <span className="font-semibold text-emerald-700">
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                           Status: {prof.status}
                         </span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         {prof.name} — {prof.mainSkill}
                       </h3>
                     </div>
@@ -841,7 +848,7 @@ export function PostWorkSkillView({
                         await deleteSkillProfile(prof.id);
                         await onDataChanged();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 self-start sm:self-auto cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/70 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 self-start sm:self-auto cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove Profile</span>

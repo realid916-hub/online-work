@@ -4,7 +4,17 @@ export type WorkType = 'online-remote' | 'local-district';
 
 export type ListingStatus = 'pending' | 'approved' | 'rejected';
 
-export type AppTab = 'find-work' | 'skill-profiles' | 'post-work' | 'ai-helper' | 'admin';
+export type AppTab =
+  | 'find-work'
+  | 'skill-profiles'
+  | 'post-work'
+  | 'ai-helper'
+  | 'guide'
+  | 'admin'
+  | 'about'
+  | 'privacy'
+  | 'terms'
+  | 'contact';
 
 export interface CategoryMeta {
   id: WorkCategory;
@@ -79,6 +89,9 @@ export const DISTRICTS = [
 ] as const;
 
 export const ADMIN_EMAIL = 'mda413699@gmail.com';
+export const SAHOJ_ENGLISH_URL =
+  'https://realid916-hub.github.io/sahoj-english-privacy/download.html';
+export const SITE_CANONICAL_URL = 'https://realid916-hub.github.io/online-work/';
 
 export interface JobListing {
   id: string;
@@ -93,6 +106,10 @@ export interface JobListing {
   descriptionBn?: string;
   companyOrClient: string;
   contactMethod: string;
+  contactPhone?: string;
+  contactWhatsapp?: string;
+  contactEmail?: string;
+  verified?: boolean;
   status: ListingStatus;
   authorId: string;
   authorName: string;
@@ -116,9 +133,40 @@ export interface SkillProfile {
   contactPhone?: string;
   contactWhatsapp?: string;
   contactEmail?: string;
+  verified?: boolean;
   status: ListingStatus;
   authorId: string;
   isSample?: boolean;
+}
+
+export interface SkillReview {
+  id: string;
+  profileId: string;
+  rating: number;
+  comment: string;
+  authorId: string;
+  authorName: string;
+  createdAtLabel: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  emailOrPhone: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'resolved';
+  createdAtLabel: string;
+}
+
+export interface SponsorBanner {
+  enabled: boolean;
+  sponsorName: string;
+  title: string;
+  titleBn?: string;
+  description: string;
+  ctaText: string;
+  linkUrl: string;
 }
 
 export interface CareerHelperResult {
@@ -147,4 +195,5 @@ export const FIELD_LIMITS = {
   portfolioMax: 300,
   phoneMax: 60,
   emailMax: 140,
+  reviewCommentMax: 500,
 } as const;

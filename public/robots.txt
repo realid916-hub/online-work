@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://realid916-hub.github.io/online-work/sitemap.xml

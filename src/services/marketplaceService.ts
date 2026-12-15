@@ -5,6 +5,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -16,12 +17,17 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
   ADMIN_EMAIL,
   FIELD_LIMITS,
+  type ContactMessage,
   type JobListing,
   type ListingStatus,
   type SkillProfile,
+  type SkillReview,
+  type SponsorBanner,
   type WorkCategory,
   type WorkType,
 } from '../types';
+
+const LOCAL_REVIEWS_KEY = 'online_work_local_reviews_v2';
 
 function formatRelativeDate(ts: unknown): string {
   if (ts instanceof Timestamp) {
@@ -43,33 +49,65 @@ function getTimestampSeconds(ts: unknown): number {
   return 0;
 }
 
+function mapJobDoc(id: string, data: Record<string, unknown>): JobListing & { _sortSec: number } {
+  return {
+    id,
+    title: String(data.title || ''),
+    titleBn: data.titleBn ? String(data.titleBn) : undefined,
+    category: data.category as WorkCategory,
+    subSkill: String(data.subSkill || ''),
+    workType: data.workType as WorkType,
+    district: String(data.district || 'All Bangladesh'),
+    budgetOrSalary: String(data.budgetOrSalary || ''),
+    description: String(data.description || ''),
+    descriptionBn: data.descriptionBn ? String(data.descriptionBn) : undefined,
+    companyOrClient: String(data.companyOrClient || ''),
+    contactMethod: String(data.contactMethod || ''),
+    contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
+    contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
+    contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
+    verified: Boolean(data.verified),
+    status: data.status as ListingStatus,
+    authorId: String(data.authorId || ''),
+    authorName: String(data.authorName || ''),
+    createdAtLabel: formatRelativeDate(data.createdAt),
+    _sortSec: getTimestampSeconds(data.createdAt),
+  };
+}
+
+function mapProfileDoc(
+  id: string,
+  data: Record<string, unknown>
+): SkillProfile & { _sortSec: number } {
+  return {
+    id,
+    name: String(data.name || ''),
+    nameBn: data.nameBn ? String(data.nameBn) : undefined,
+    avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
+    mainSkill: String(data.mainSkill || ''),
+    category: data.category as WorkCategory,
+    experience: String(data.experience || ''),
+    expectedRate: String(data.expectedRate || ''),
+    district: String(data.district || 'All Bangladesh'),
+    bio: String(data.bio || ''),
+    bioBn: data.bioBn ? String(data.bioBn) : undefined,
+    portfolioUrl: data.portfolioUrl ? String(data.portfolioUrl) : undefined,
+    contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
+    contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
+    contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
+    verified: Boolean(data.verified),
+    status: data.status as ListingStatus,
+    authorId: String(data.authorId || ''),
+    _sortSec: getTimestampSeconds(data.updatedAt || data.createdAt),
+  };
+}
+
 export async function fetchApprovedJobs(): Promise<JobListing[]> {
   const path = 'jobs';
   try {
     const q = query(collection(db, path), where('status', '==', 'approved'), limit(60));
     const snapshot = await getDocs(q);
-    const items = snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        title: String(data.title || ''),
-        titleBn: data.titleBn ? String(data.titleBn) : undefined,
-        category: data.category as WorkCategory,
-        subSkill: String(data.subSkill || ''),
-        workType: data.workType as WorkType,
-        district: String(data.district || 'All Bangladesh'),
-        budgetOrSalary: String(data.budgetOrSalary || ''),
-        description: String(data.description || ''),
-        descriptionBn: data.descriptionBn ? String(data.descriptionBn) : undefined,
-        companyOrClient: String(data.companyOrClient || ''),
-        contactMethod: String(data.contactMethod || ''),
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-        authorName: String(data.authorName || ''),
-        createdAtLabel: formatRelativeDate(data.createdAt),
-        _sortSec: getTimestampSeconds(data.createdAt),
-      };
-    });
+    const items = snapshot.docs.map((d) => mapJobDoc(d.id, d.data()));
     items.sort((a, b) => b._sortSec - a._sortSec);
     return items.map(({ _sortSec, ...rest }) => rest);
   } catch (error) {
@@ -82,28 +120,7 @@ export async function fetchMyJobs(uid: string): Promise<JobListing[]> {
   try {
     const q = query(collection(db, path), where('authorId', '==', uid), limit(30));
     const snapshot = await getDocs(q);
-    const items = snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        title: String(data.title || ''),
-        titleBn: data.titleBn ? String(data.titleBn) : undefined,
-        category: data.category as WorkCategory,
-        subSkill: String(data.subSkill || ''),
-        workType: data.workType as WorkType,
-        district: String(data.district || 'All Bangladesh'),
-        budgetOrSalary: String(data.budgetOrSalary || ''),
-        description: String(data.description || ''),
-        descriptionBn: data.descriptionBn ? String(data.descriptionBn) : undefined,
-        companyOrClient: String(data.companyOrClient || ''),
-        contactMethod: String(data.contactMethod || ''),
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-        authorName: String(data.authorName || ''),
-        createdAtLabel: formatRelativeDate(data.createdAt),
-        _sortSec: getTimestampSeconds(data.createdAt),
-      };
-    });
+    const items = snapshot.docs.map((d) => mapJobDoc(d.id, d.data()));
     items.sort((a, b) => b._sortSec - a._sortSec);
     return items.map(({ _sortSec, ...rest }) => rest);
   } catch (error) {
@@ -116,28 +133,7 @@ export async function fetchAllJobsForAdmin(): Promise<JobListing[]> {
   try {
     const q = query(collection(db, path), limit(100));
     const snapshot = await getDocs(q);
-    const items = snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        title: String(data.title || ''),
-        titleBn: data.titleBn ? String(data.titleBn) : undefined,
-        category: data.category as WorkCategory,
-        subSkill: String(data.subSkill || ''),
-        workType: data.workType as WorkType,
-        district: String(data.district || 'All Bangladesh'),
-        budgetOrSalary: String(data.budgetOrSalary || ''),
-        description: String(data.description || ''),
-        descriptionBn: data.descriptionBn ? String(data.descriptionBn) : undefined,
-        companyOrClient: String(data.companyOrClient || ''),
-        contactMethod: String(data.contactMethod || ''),
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-        authorName: String(data.authorName || ''),
-        createdAtLabel: formatRelativeDate(data.createdAt),
-        _sortSec: getTimestampSeconds(data.createdAt),
-      };
-    });
+    const items = snapshot.docs.map((d) => mapJobDoc(d.id, d.data()));
     items.sort((a, b) => b._sortSec - a._sortSec);
     return items.map(({ _sortSec, ...rest }) => rest);
   } catch (error) {
@@ -157,6 +153,9 @@ export interface CreateJobInput {
   descriptionBn?: string;
   companyOrClient: string;
   contactMethod: string;
+  contactPhone?: string;
+  contactWhatsapp?: string;
+  contactEmail?: string;
 }
 
 export async function createJobListing(input: CreateJobInput): Promise<string> {
@@ -165,7 +164,8 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     throw new Error('Sign-in is required to post a job.');
   }
 
-  const isAdminUser = user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  const isAdminUser =
+    user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
   const payload: Record<string, unknown> = {
     title: input.title.trim().slice(0, FIELD_LIMITS.titleMax),
     category: input.category,
@@ -176,18 +176,31 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     description: input.description.trim().slice(0, FIELD_LIMITS.descriptionMax),
     companyOrClient: input.companyOrClient.trim().slice(0, FIELD_LIMITS.companyMax),
     contactMethod: input.contactMethod.trim().slice(0, FIELD_LIMITS.contactMax),
+    verified: false,
     status: isAdminUser ? 'approved' : 'pending',
     authorId: user.uid,
-    authorName: (user.displayName || user.email?.split('@')[0] || 'Member').slice(0, FIELD_LIMITS.nameMax),
+    authorName: (user.displayName || user.email?.split('@')[0] || 'Member').slice(
+      0,
+      FIELD_LIMITS.nameMax
+    ),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  if (input.titleBn && input.titleBn.trim()) {
+  if (input.titleBn?.trim()) {
     payload.titleBn = input.titleBn.trim().slice(0, FIELD_LIMITS.titleMax);
   }
-  if (input.descriptionBn && input.descriptionBn.trim()) {
+  if (input.descriptionBn?.trim()) {
     payload.descriptionBn = input.descriptionBn.trim().slice(0, FIELD_LIMITS.descriptionMax);
+  }
+  if (input.contactPhone?.trim()) {
+    payload.contactPhone = input.contactPhone.trim().slice(0, FIELD_LIMITS.phoneMax);
+  }
+  if (input.contactWhatsapp?.trim()) {
+    payload.contactWhatsapp = input.contactWhatsapp.trim().slice(0, FIELD_LIMITS.phoneMax);
+  }
+  if (input.contactEmail?.trim()) {
+    payload.contactEmail = input.contactEmail.trim().slice(0, FIELD_LIMITS.emailMax);
   }
 
   const path = 'jobs';
@@ -211,6 +224,18 @@ export async function updateJobStatus(jobId: string, status: ListingStatus): Pro
   }
 }
 
+export async function toggleJobVerified(jobId: string, verified: boolean): Promise<void> {
+  const path = `jobs/${jobId}`;
+  try {
+    await updateDoc(doc(db, 'jobs', jobId), {
+      verified,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteJobListing(jobId: string): Promise<void> {
   const path = `jobs/${jobId}`;
   try {
@@ -225,29 +250,7 @@ export async function fetchApprovedSkillProfiles(): Promise<SkillProfile[]> {
   try {
     const q = query(collection(db, path), where('status', '==', 'approved'), limit(60));
     const snapshot = await getDocs(q);
-    const items = snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: String(data.name || ''),
-        nameBn: data.nameBn ? String(data.nameBn) : undefined,
-        avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
-        mainSkill: String(data.mainSkill || ''),
-        category: data.category as WorkCategory,
-        experience: String(data.experience || ''),
-        expectedRate: String(data.expectedRate || ''),
-        district: String(data.district || 'All Bangladesh'),
-        bio: String(data.bio || ''),
-        bioBn: data.bioBn ? String(data.bioBn) : undefined,
-        portfolioUrl: data.portfolioUrl ? String(data.portfolioUrl) : undefined,
-        contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
-        contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
-        contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-        _sortSec: getTimestampSeconds(data.updatedAt || data.createdAt),
-      };
-    });
+    const items = snapshot.docs.map((d) => mapProfileDoc(d.id, d.data()));
     items.sort((a, b) => b._sortSec - a._sortSec);
     return items.map(({ _sortSec, ...rest }) => rest);
   } catch (error) {
@@ -261,26 +264,8 @@ export async function fetchMySkillProfiles(uid: string): Promise<SkillProfile[]>
     const q = query(collection(db, path), where('authorId', '==', uid), limit(10));
     const snapshot = await getDocs(q);
     return snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: String(data.name || ''),
-        nameBn: data.nameBn ? String(data.nameBn) : undefined,
-        avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
-        mainSkill: String(data.mainSkill || ''),
-        category: data.category as WorkCategory,
-        experience: String(data.experience || ''),
-        expectedRate: String(data.expectedRate || ''),
-        district: String(data.district || 'All Bangladesh'),
-        bio: String(data.bio || ''),
-        bioBn: data.bioBn ? String(data.bioBn) : undefined,
-        portfolioUrl: data.portfolioUrl ? String(data.portfolioUrl) : undefined,
-        contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
-        contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
-        contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-      };
+      const { _sortSec, ...rest } = mapProfileDoc(d.id, d.data());
+      return rest;
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -292,28 +277,9 @@ export async function fetchAllSkillProfilesForAdmin(): Promise<SkillProfile[]> {
   try {
     const q = query(collection(db, path), limit(100));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: String(data.name || ''),
-        nameBn: data.nameBn ? String(data.nameBn) : undefined,
-        avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
-        mainSkill: String(data.mainSkill || ''),
-        category: data.category as WorkCategory,
-        experience: String(data.experience || ''),
-        expectedRate: String(data.expectedRate || ''),
-        district: String(data.district || 'All Bangladesh'),
-        bio: String(data.bio || ''),
-        bioBn: data.bioBn ? String(data.bioBn) : undefined,
-        portfolioUrl: data.portfolioUrl ? String(data.portfolioUrl) : undefined,
-        contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
-        contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
-        contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
-        status: data.status as ListingStatus,
-        authorId: String(data.authorId || ''),
-      };
-    });
+    const items = snapshot.docs.map((d) => mapProfileDoc(d.id, d.data()));
+    items.sort((a, b) => b._sortSec - a._sortSec);
+    return items.map(({ _sortSec, ...rest }) => rest);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -387,6 +353,7 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
       expectedRate: input.expectedRate.trim().slice(0, FIELD_LIMITS.budgetMax),
       district: input.district.trim().slice(0, FIELD_LIMITS.districtMax),
       bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
+      verified: false,
       status: 'approved',
       authorId: user.uid,
       createdAt: serverTimestamp(),
@@ -408,7 +375,26 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
     await setDoc(doc(db, 'skillProfiles', profileId), createPayload);
     return profileId;
   } catch (error) {
-    handleFirestoreError(error, input.existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+    handleFirestoreError(
+      error,
+      input.existingId ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function toggleProfileVerified(
+  profileId: string,
+  verified: boolean
+): Promise<void> {
+  const path = `skillProfiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'skillProfiles', profileId), {
+      verified,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -418,5 +404,204 @@ export async function deleteSkillProfile(profileId: string): Promise<void> {
     await deleteDoc(doc(db, 'skillProfiles', profileId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Reviews (Firestore + Local Fallback) ---
+function readLocalReviews(): SkillReview[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_REVIEWS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SkillReview[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalReview(review: SkillReview): void {
+  try {
+    const existing = readLocalReviews();
+    localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify([review, ...existing].slice(0, 100)));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export async function fetchAllReviews(): Promise<SkillReview[]> {
+  const local = readLocalReviews();
+  try {
+    const q = query(collection(db, 'reviews'), limit(120));
+    const snapshot = await getDocs(q);
+    const items = snapshot.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        profileId: String(data.profileId || ''),
+        rating: Number(data.rating || 5),
+        comment: String(data.comment || ''),
+        authorId: String(data.authorId || ''),
+        authorName: String(data.authorName || 'Member'),
+        createdAtLabel: formatRelativeDate(data.createdAt),
+        _sortSec: getTimestampSeconds(data.createdAt),
+      };
+    });
+    items.sort((a, b) => b._sortSec - a._sortSec);
+    const remote = items.map(({ _sortSec, ...rest }) => rest);
+    const seen = new Set(remote.map((r) => r.id));
+    return [...remote, ...local.filter((l) => !seen.has(l.id))];
+  } catch {
+    return local;
+  }
+}
+
+export async function submitSkillReview(input: {
+  profileId: string;
+  rating: number;
+  comment: string;
+}): Promise<SkillReview> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in to leave a rating and review.');
+  }
+
+  const clampedRating = Math.min(5, Math.max(1, Math.round(input.rating)));
+  const cleanComment = input.comment.trim().slice(0, FIELD_LIMITS.reviewCommentMax);
+  const authorName = (
+    user.displayName ||
+    user.email?.split('@')[0] ||
+    'Verified Member'
+  ).slice(0, FIELD_LIMITS.nameMax);
+
+  const payload = {
+    profileId: input.profileId,
+    rating: clampedRating,
+    comment: cleanComment,
+    authorId: user.uid,
+    authorName,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    const ref = await addDoc(collection(db, 'reviews'), payload);
+    return {
+      id: ref.id,
+      profileId: input.profileId,
+      rating: clampedRating,
+      comment: cleanComment,
+      authorId: user.uid,
+      authorName,
+      createdAtLabel: 'Just now',
+    };
+  } catch {
+    const localReview: SkillReview = {
+      id: `local_rev_${Date.now()}`,
+      profileId: input.profileId,
+      rating: clampedRating,
+      comment: cleanComment,
+      authorId: user.uid,
+      authorName,
+      createdAtLabel: 'Just now',
+    };
+    writeLocalReview(localReview);
+    return localReview;
+  }
+}
+
+// --- Contact Messages ---
+export async function submitContactMessage(input: {
+  name: string;
+  emailOrPhone: string;
+  subject: string;
+  message: string;
+}): Promise<string> {
+  const path = 'contactMessages';
+  try {
+    const ref = await addDoc(collection(db, path), {
+      name: input.name.trim().slice(0, FIELD_LIMITS.nameMax),
+      emailOrPhone: input.emailOrPhone.trim().slice(0, FIELD_LIMITS.contactMax),
+      subject: input.subject.trim().slice(0, FIELD_LIMITS.titleMax),
+      message: input.message.trim().slice(0, FIELD_LIMITS.descriptionMax),
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchContactMessagesForAdmin(): Promise<ContactMessage[]> {
+  const path = 'contactMessages';
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snapshot = await getDocs(q);
+    const items = snapshot.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: String(data.name || ''),
+        emailOrPhone: String(data.emailOrPhone || ''),
+        subject: String(data.subject || ''),
+        message: String(data.message || ''),
+        status: (data.status === 'resolved' ? 'resolved' : 'new') as 'new' | 'resolved',
+        createdAtLabel: formatRelativeDate(data.createdAt),
+        _sortSec: getTimestampSeconds(data.createdAt),
+      };
+    });
+    items.sort((a, b) => b._sortSec - a._sortSec);
+    return items.map(({ _sortSec, ...rest }) => rest);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteContactMessage(messageId: string): Promise<void> {
+  const path = `contactMessages/${messageId}`;
+  try {
+    await deleteDoc(doc(db, 'contactMessages', messageId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Featured Sponsor Banner (Admin Managed) ---
+export async function fetchFeaturedSponsor(): Promise<SponsorBanner | null> {
+  try {
+    const snap = await getDoc(doc(db, 'sponsors', 'featured'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      enabled: Boolean(data.enabled),
+      sponsorName: String(data.sponsorName || ''),
+      title: String(data.title || ''),
+      titleBn: data.titleBn ? String(data.titleBn) : undefined,
+      description: String(data.description || ''),
+      ctaText: String(data.ctaText || 'Learn More'),
+      linkUrl: String(data.linkUrl || ''),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveFeaturedSponsor(sponsor: SponsorBanner): Promise<void> {
+  const path = 'sponsors/featured';
+  try {
+    const payload: Record<string, unknown> = {
+      enabled: Boolean(sponsor.enabled),
+      sponsorName: sponsor.sponsorName.trim().slice(0, 100),
+      title: sponsor.title.trim().slice(0, 120),
+      description: sponsor.description.trim().slice(0, 400),
+      ctaText: sponsor.ctaText.trim().slice(0, 60),
+      linkUrl: sponsor.linkUrl.trim().slice(0, 300),
+      updatedAt: serverTimestamp(),
+    };
+    if (sponsor.titleBn?.trim()) {
+      payload.titleBn = sponsor.titleBn.trim().slice(0, 120);
+    }
+    await setDoc(doc(db, 'sponsors', 'featured'), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

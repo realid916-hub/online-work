@@ -46,6 +46,10 @@ service cloud.firestore {
       return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
     }
 
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
     // --- Validation Blueprints ---
     function isValidUserAccount(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
@@ -68,7 +72,8 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
         'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
-        'contactMethod', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+        'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
+        'verified', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
       ])
       && isNonEmptyString(data.title, 3, 140)
       && isOptionalString(data, 'titleBn', 140)
@@ -81,6 +86,10 @@ service cloud.firestore {
       && isOptionalString(data, 'descriptionBn', 2000)
       && isNonEmptyString(data.companyOrClient, 2, 120)
       && isNonEmptyString(data.contactMethod, 3, 140)
+      && isOptionalString(data, 'contactPhone', 60)
+      && isOptionalString(data, 'contactWhatsapp', 60)
+      && isOptionalString(data, 'contactEmail', 140)
+      && isOptionalBool(data, 'verified')
       && data.status in ['pending', 'approved', 'rejected']
       && isValidId(data.authorId)
       && isNonEmptyString(data.authorName, 1, 100)
@@ -97,7 +106,7 @@ service cloud.firestore {
         'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
         'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
         'contactPhone', 'contactWhatsapp', 'contactEmail',
-        'status', 'authorId', 'createdAt', 'updatedAt'
+        'verified', 'status', 'authorId', 'createdAt', 'updatedAt'
       ])
       && isNonEmptyString(data.name, 2, 100)
       && isOptionalString(data, 'nameBn', 100)
@@ -113,10 +122,46 @@ service cloud.firestore {
       && isOptionalString(data, 'contactPhone', 60)
       && isOptionalString(data, 'contactWhatsapp', 60)
       && isOptionalString(data, 'contactEmail', 140)
+      && isOptionalBool(data, 'verified')
       && data.status in ['approved', 'pending', 'rejected']
       && isValidId(data.authorId)
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
+    }
+
+    function isValidSkillReview(data) {
+      return data.keys().hasAll(['profileId', 'rating', 'comment', 'authorId', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['profileId', 'rating', 'comment', 'authorId', 'authorName', 'createdAt'])
+        && isValidId(data.profileId)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && isNonEmptyString(data.comment, 2, 500)
+        && isValidId(data.authorId)
+        && isNonEmptyString(data.authorName, 1, 100)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'emailOrPhone', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'emailOrPhone', 'subject', 'message', 'status', 'createdAt'])
+        && isNonEmptyString(data.name, 2, 100)
+        && isNonEmptyString(data.emailOrPhone, 3, 140)
+        && isNonEmptyString(data.subject, 2, 140)
+        && isNonEmptyString(data.message, 5, 2000)
+        && data.status in ['new', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSponsorBanner(data) {
+      return data.keys().hasAll(['enabled', 'sponsorName', 'title', 'description', 'ctaText', 'linkUrl', 'updatedAt'])
+        && data.keys().hasOnly(['enabled', 'sponsorName', 'title', 'titleBn', 'description', 'ctaText', 'linkUrl', 'updatedAt'])
+        && data.enabled is bool
+        && isNonEmptyString(data.sponsorName, 2, 100)
+        && isNonEmptyString(data.title, 2, 120)
+        && isOptionalString(data, 'titleBn', 120)
+        && isNonEmptyString(data.description, 4, 400)
+        && isNonEmptyString(data.ctaText, 2, 60)
+        && isNonEmptyString(data.linkUrl, 4, 300)
+        && data.updatedAt is timestamp;
     }
 
     function isValidAdminMarker(data) {
@@ -181,6 +226,7 @@ service cloud.firestore {
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
+        && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
         && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
       allow update: if isSignedIn()
         && isValidId(jobId)
@@ -195,13 +241,13 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
               'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
-              'contactMethod', 'updatedAt'
+              'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'title', 'titleBn', 'category', 'subSkill', 'workType',
+              'status', 'verified', 'title', 'titleBn', 'category', 'subSkill', 'workType',
               'district', 'budgetOrSalary', 'description', 'descriptionBn',
-              'companyOrClient', 'contactMethod', 'updatedAt'
+              'companyOrClient', 'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))
         );
       allow delete: if isSignedIn() && isValidId(jobId) && (existing().authorId == request.auth.uid || isAdmin());
@@ -223,6 +269,7 @@ service cloud.firestore {
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
+        && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
         && incoming().status == 'approved';
       allow update: if isSignedIn()
         && isValidId(profileId)
@@ -241,12 +288,50 @@ service cloud.firestore {
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
+              'status', 'verified', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
               'experience', 'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
               'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))
         );
       allow delete: if isSignedIn() && isValidId(profileId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Star Ratings & Reviews on Skill Profiles
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && existing().rating >= 1 && existing().rating <= 5;
+      allow list: if existing().rating >= 1 && existing().rating <= 5;
+      allow create: if isSignedIn()
+        && isValidId(reviewId)
+        && isValidSkillReview(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && isValidId(reviewId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Contact / Feedback / Complaint Messages
+    match /contactMessages/{messageId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Featured Sponsor / Partner Banner (Admin Managed)
+    match /sponsors/{sponsorId} {
+      allow get: if isValidId(sponsorId) && (existing().enabled == true || isAdmin());
+      allow list: if existing().enabled == true || isAdmin();
+      allow create, update: if isValidId(sponsorId)
+        && isAdmin()
+        && isValidSponsorBanner(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sponsorId) && isAdmin();
     }
   }
 }

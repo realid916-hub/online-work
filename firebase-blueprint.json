@@ -94,6 +94,21 @@
           "minLength": 3,
           "maxLength": 140
         },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "contactWhatsapp": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "verified": {
+          "type": "boolean"
+        },
         "status": {
           "type": "string",
           "enum": ["pending", "approved", "rejected"]
@@ -201,6 +216,9 @@
           "type": "string",
           "maxLength": 140
         },
+        "verified": {
+          "type": "boolean"
+        },
         "status": {
           "type": "string",
           "enum": ["approved", "pending", "rejected"]
@@ -233,6 +251,121 @@
         "updatedAt"
       ]
     },
+    "SkillReview": {
+      "title": "SkillReview",
+      "description": "Star rating and feedback left by a signed-in user for a Skill Profile.",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["profileId", "rating", "comment", "authorId", "authorName", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "User feedback, complaint, or support message sent from the Contact page.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "emailOrPhone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "emailOrPhone", "subject", "message", "status", "createdAt"]
+    },
+    "SponsorBanner": {
+      "title": "SponsorBanner",
+      "description": "Featured sponsor or partner banner managed by the Admin.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "sponsorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "titleBn": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 400
+        },
+        "ctaText": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "linkUrl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "sponsorName", "title", "description", "ctaText", "linkUrl", "updatedAt"]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Explicit admin membership document keyed by admin UID.",
@@ -262,6 +395,18 @@
     "/skillProfiles/{profileId}": {
       "schema": { "$ref": "#/entities/SkillProfile" },
       "description": "Freelancer and skilled worker showcase profiles."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SkillReview" },
+      "description": "Ratings and reviews for Skill Profiles."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "User inquiries, complaints, and suggestions."
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/SponsorBanner" },
+      "description": "Admin-managed Featured Sponsor / Partner Banner configuration."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminMarker" },
