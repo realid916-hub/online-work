@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Search,
@@ -46,6 +46,10 @@ interface SkillProfilesViewProps {
 function AvatarVisual({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+
   const initials = name
     .split(' ')
     .filter(Boolean)
@@ -58,9 +62,9 @@ function AvatarVisual({ name, avatarUrl }: { name: string; avatarUrl?: string })
       <img
         src={avatarUrl}
         alt={`${name} profile portrait`}
-        referrerPolicy="no-referrer"
+        referrerPolicy={avatarUrl.startsWith('data:') ? undefined : 'no-referrer'}
         onError={() => setImgFailed(true)}
-        className="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+        className="w-16 h-16 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
       />
     );
   }
@@ -68,7 +72,7 @@ function AvatarVisual({ name, avatarUrl }: { name: string; avatarUrl?: string })
   return (
     <div
       aria-label={`${name} avatar`}
-      className="w-16 h-16 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-lg shrink-0"
+      className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-lg shrink-0"
     >
       {initials || 'OW'}
     </div>

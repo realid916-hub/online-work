@@ -289,7 +289,7 @@ export interface UpsertSkillProfileInput {
   existingId?: string;
   name: string;
   nameBn?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   mainSkill: string;
   category: WorkCategory;
   experience: string;
@@ -312,10 +312,23 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
   const profileId = input.existingId || `profile_${user.uid}`;
   const path = `skillProfiles/${profileId}`;
 
-  const cleanOptional = (val: string | undefined, max: number) => {
+  const cleanOptional = (val: string | null | undefined, max: number) => {
     const trimmed = (val || '').trim();
     return trimmed ? trimmed.slice(0, max) : undefined;
   };
+
+  const cleanAvatarUrl = (val: string | null | undefined): string | null | undefined => {
+    if (val === null) return null;
+    if (val === undefined) return undefined;
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    if (trimmed.length > 100000) {
+      throw new Error('Profile photo is too large. Please upload a smaller photo.');
+    }
+    return trimmed;
+  };
+
+  const normalizedAvatar = cleanAvatarUrl(input.avatarUrl);
 
   try {
     if (input.existingId) {
@@ -329,9 +342,11 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
         bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
         updatedAt: serverTimestamp(),
       };
+      if (normalizedAvatar !== undefined) {
+        updatePayload.avatarUrl = normalizedAvatar;
+      }
       const optFields: Array<[string, string | undefined]> = [
         ['nameBn', cleanOptional(input.nameBn, FIELD_LIMITS.nameMax)],
-        ['avatarUrl', cleanOptional(input.avatarUrl, 500)],
         ['bioBn', cleanOptional(input.bioBn, FIELD_LIMITS.bioMax)],
         ['portfolioUrl', cleanOptional(input.portfolioUrl, FIELD_LIMITS.portfolioMax)],
         ['contactPhone', cleanOptional(input.contactPhone, FIELD_LIMITS.phoneMax)],
@@ -359,9 +374,11 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (typeof normalizedAvatar === 'string' && normalizedAvatar.length > 0) {
+      createPayload.avatarUrl = normalizedAvatar;
+    }
     const optFields: Array<[string, string | undefined]> = [
       ['nameBn', cleanOptional(input.nameBn, FIELD_LIMITS.nameMax)],
-      ['avatarUrl', cleanOptional(input.avatarUrl, 500)],
       ['bioBn', cleanOptional(input.bioBn, FIELD_LIMITS.bioMax)],
       ['portfolioUrl', cleanOptional(input.portfolioUrl, FIELD_LIMITS.portfolioMax)],
       ['contactPhone', cleanOptional(input.contactPhone, FIELD_LIMITS.phoneMax)],

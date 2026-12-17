@@ -44,6 +44,39 @@ interface AdminViewProps {
 const INPUT_CLASS =
   'w-full px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600';
 
+function AdminAvatarThumb({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [avatarUrl]);
+
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+
+  if (avatarUrl && !failed) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={`${name} avatar`}
+        referrerPolicy={avatarUrl.startsWith('data:') ? undefined : 'no-referrer'}
+        onError={() => setFailed(true)}
+        className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+      />
+    );
+  }
+
+  return (
+    <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+      {initials || 'OW'}
+    </div>
+  );
+}
+
 export function AdminView({
   user,
   isAdmin,
@@ -337,26 +370,29 @@ export function AdminView({
                 key={prof.id}
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
-                    <span>{prof.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{prof.district}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{prof.expectedRate}</span>
-                    {prof.verified && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                          <BadgeCheck className="w-3.5 h-3.5" />
-                          <span>Verified</span>
-                        </span>
-                      </>
-                    )}
+                <div className="flex items-center gap-3 min-w-0">
+                  <AdminAvatarThumb name={prof.name} avatarUrl={prof.avatarUrl} />
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                      <span>{prof.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{prof.district}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{prof.expectedRate}</span>
+                      {prof.verified && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                            <BadgeCheck className="w-3.5 h-3.5" />
+                            <span>Verified</span>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                      {prof.name} — {prof.mainSkill}
+                    </p>
                   </div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {prof.name} — {prof.mainSkill}
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

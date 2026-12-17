@@ -165,7 +165,7 @@
         },
         "avatarUrl": {
           "type": "string",
-          "maxLength": 500
+          "maxLength": 100000
         },
         "mainSkill": {
           "type": "string",

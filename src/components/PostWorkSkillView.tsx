@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Briefcase,
@@ -8,6 +8,10 @@ import {
   Trash2,
   RefreshCw,
   MailCheck,
+  Camera,
+  Upload,
+  X,
+  Loader2,
 } from 'lucide-react';
 import {
   DISTRICTS,
@@ -25,6 +29,7 @@ import {
   upsertSkillProfile,
 } from '../services/marketplaceService';
 import { resendVerificationEmail, syncUserDocument } from '../firebase';
+import { compressProfilePhoto } from '../utils/imageCompression';
 
 interface PostWorkSkillViewProps {
   user: User | null;
@@ -75,6 +80,10 @@ export function PostWorkSkillView({
   const existingProfile = myProfiles[0] || null;
   const [profName, setProfName] = useState('');
   const [profNameBn, setProfNameBn] = useState('');
+  const [profAvatarUrl, setProfAvatarUrl] = useState<string | null>(null);
+  const [avatarPreviewError, setAvatarPreviewError] = useState(false);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [profMainSkill, setProfMainSkill] = useState('');
   const [profCategory, setProfCategory] = useState<WorkCategory>('online-freelancing');
   const [profExperience, setProfExperience] = useState('');
@@ -95,6 +104,8 @@ export function PostWorkSkillView({
     if (existingProfile) {
       setProfName(existingProfile.name);
       setProfNameBn(existingProfile.nameBn || '');
+      setProfAvatarUrl(existingProfile.avatarUrl || null);
+      setAvatarPreviewError(false);
       setProfMainSkill(existingProfile.mainSkill);
       setProfCategory(existingProfile.category);
       setProfExperience(existingProfile.experience);
@@ -109,6 +120,8 @@ export function PostWorkSkillView({
     } else if (user) {
       setProfName((prev) => prev || user.displayName || '');
       setProfEmail((prev) => prev || user.email || '');
+      setProfAvatarUrl((prev) => (prev === null ? user.photoURL || null : prev));
+      setAvatarPreviewError(false);
     }
   }, [existingProfile, user]);
 
@@ -171,6 +184,26 @@ export function PostWorkSkillView({
     }
   };
 
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setPhotoError(null);
+    setCompressingPhoto(true);
+    try {
+      const compressedDataUrl = await compressProfilePhoto(file);
+      setProfAvatarUrl(compressedDataUrl);
+      setAvatarPreviewError(false);
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error ? err.message : 'Could not process image. Please try another photo.'
+      );
+    } finally {
+      setCompressingPhoto(false);
+    }
+  };
+
   const handleProfileSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -180,7 +213,7 @@ export function PostWorkSkillView({
         existingId: existingProfile?.id,
         name: profName,
         nameBn: profNameBn,
-        avatarUrl: user?.photoURL || undefined,
+        avatarUrl: profAvatarUrl,
         mainSkill: profMainSkill,
         category: profCategory,
         experience: profExperience,
@@ -587,6 +620,99 @@ export function PostWorkSkillView({
               onSubmit={handleProfileSubmit}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-5"
             >
+              {/* Profile Photo Upload & Preview */}
+              <div className="pb-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                <span className={LABEL_CLASS}>
+                  Profile Photo · প্রোফাইল ছবি আপলোড করুন (ঐচ্ছিক)
+                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-slate-200 dark:border-slate-700 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center shrink-0">
+                    {profAvatarUrl && !avatarPreviewError ? (
+                      <img
+                        src={profAvatarUrl}
+                        alt="Profile photo preview"
+                        referrerPolicy={profAvatarUrl.startsWith('data:') ? undefined : 'no-referrer'}
+                        onError={() => setAvatarPreviewError(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-emerald-800 dark:text-emerald-300 font-bold text-lg flex items-center justify-center">
+                        {profName.trim() ? (
+                          profName
+                            .trim()
+                            .split(' ')
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((p) => p[0]?.toUpperCase() || '')
+                            .join('')
+                        ) : (
+                          <Camera className="w-6 h-6" />
+                        )}
+                      </span>
+                    )}
+                    {compressingPhoto && (
+                      <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-white">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-emerald-600 transition-colors cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{compressingPhoto ? 'Compressing...' : 'Upload Photo · ছবি বাছাই'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={compressingPhoto}
+                          onChange={handlePhotoChange}
+                          className="sr-only"
+                        />
+                      </label>
+
+                      {profAvatarUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfAvatarUrl(null);
+                            setAvatarPreviewError(false);
+                            setPhotoError(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Remove Photo</span>
+                        </button>
+                      )}
+
+                      {user?.photoURL && profAvatarUrl !== user.photoURL && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfAvatarUrl(user.photoURL);
+                            setAvatarPreviewError(false);
+                            setPhotoError(null);
+                          }}
+                          className="px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                        >
+                          Use Google Photo
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Automatically cropped &amp; compressed (200×200px JPEG) in your browser — 100% free, works on mobile &amp; desktop.
+                    </p>
+                    {photoError && (
+                      <p className="text-xs font-medium text-red-700 dark:text-red-400">
+                        {photoError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={LABEL_CLASS}>Your Full Name (English) *</label>

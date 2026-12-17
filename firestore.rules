@@ -110,7 +110,7 @@ service cloud.firestore {
       ])
       && isNonEmptyString(data.name, 2, 100)
       && isOptionalString(data, 'nameBn', 100)
-      && isOptionalString(data, 'avatarUrl', 500)
+      && isOptionalString(data, 'avatarUrl', 100000)
       && isNonEmptyString(data.mainSkill, 2, 100)
       && data.category in ['online-freelancing', 'office-general', 'local-skilled']
       && isNonEmptyString(data.experience, 1, 60)
