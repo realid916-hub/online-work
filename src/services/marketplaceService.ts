@@ -14,9 +14,11 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { analyzeListingForSafety } from './moderationAiService';
 import {
   ADMIN_EMAIL,
   FIELD_LIMITS,
+  type AiSafetyReview,
   type ContactMessage,
   type JobListing,
   type ListingStatus,
@@ -49,7 +51,30 @@ function getTimestampSeconds(ts: unknown): number {
   return 0;
 }
 
+function mapAiReview(raw: unknown): AiSafetyReview | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (
+    (r.verdict === 'safe' || r.verdict === 'caution' || r.verdict === 'high_risk') &&
+    typeof r.score === 'number' &&
+    typeof r.summaryBn === 'string' &&
+    typeof r.summaryEn === 'string'
+  ) {
+    return {
+      verdict: r.verdict,
+      score: r.score,
+      summaryBn: r.summaryBn,
+      summaryEn: r.summaryEn,
+    };
+  }
+  return undefined;
+}
+
 function mapJobDoc(id: string, data: Record<string, unknown>): JobListing & { _sortSec: number } {
+  const images = Array.isArray(data.images)
+    ? data.images.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, 5)
+    : undefined;
+
   return {
     id,
     title: String(data.title || ''),
@@ -66,6 +91,8 @@ function mapJobDoc(id: string, data: Record<string, unknown>): JobListing & { _s
     contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
     contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
     contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
+    images: images && images.length > 0 ? images : undefined,
+    aiReview: mapAiReview(data.aiReview),
     verified: Boolean(data.verified),
     status: data.status as ListingStatus,
     authorId: String(data.authorId || ''),
@@ -95,6 +122,7 @@ function mapProfileDoc(
     contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
     contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
     contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
+    aiReview: mapAiReview(data.aiReview),
     verified: Boolean(data.verified),
     status: data.status as ListingStatus,
     authorId: String(data.authorId || ''),
@@ -156,6 +184,8 @@ export interface CreateJobInput {
   contactPhone?: string;
   contactWhatsapp?: string;
   contactEmail?: string;
+  images?: string[];
+  aiReview?: AiSafetyReview;
 }
 
 export async function createJobListing(input: CreateJobInput): Promise<string> {
@@ -166,6 +196,40 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
 
   const isAdminUser =
     user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  const cleanImages = Array.isArray(input.images)
+    ? input.images
+        .filter((img): img is string => typeof img === 'string' && img.trim().length > 0)
+        .slice(0, 5)
+    : [];
+  for (const img of cleanImages) {
+    if (img.length > 100000) {
+      throw new Error('One of the uploaded job photos exceeds the maximum allowed size.');
+    }
+  }
+
+  const aiReview =
+    input.aiReview ||
+    (await analyzeListingForSafety({
+      kind: 'job',
+      title: input.title,
+      titleBn: input.titleBn,
+      description: input.description,
+      descriptionBn: input.descriptionBn,
+      budgetOrRate: input.budgetOrSalary,
+      contactInfo: [
+        input.contactMethod,
+        input.contactPhone,
+        input.contactWhatsapp,
+        input.contactEmail,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      district: input.district,
+      ownerOrCompany: input.companyOrClient,
+      extraNotes: `${input.subSkill} (${input.workType})`,
+    }));
+
   const payload: Record<string, unknown> = {
     title: input.title.trim().slice(0, FIELD_LIMITS.titleMax),
     category: input.category,
@@ -176,6 +240,12 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     description: input.description.trim().slice(0, FIELD_LIMITS.descriptionMax),
     companyOrClient: input.companyOrClient.trim().slice(0, FIELD_LIMITS.companyMax),
     contactMethod: input.contactMethod.trim().slice(0, FIELD_LIMITS.contactMax),
+    aiReview: {
+      verdict: aiReview.verdict,
+      score: Math.min(100, Math.max(0, Math.round(aiReview.score))),
+      summaryBn: aiReview.summaryBn.trim().slice(0, 580),
+      summaryEn: aiReview.summaryEn.trim().slice(0, 580),
+    },
     verified: false,
     status: isAdminUser ? 'approved' : 'pending',
     authorId: user.uid,
@@ -187,6 +257,9 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     updatedAt: serverTimestamp(),
   };
 
+  if (cleanImages.length > 0) {
+    payload.images = cleanImages;
+  }
   if (input.titleBn?.trim()) {
     payload.titleBn = input.titleBn.trim().slice(0, FIELD_LIMITS.titleMax);
   }
@@ -217,6 +290,36 @@ export async function updateJobStatus(jobId: string, status: ListingStatus): Pro
   try {
     await updateDoc(doc(db, 'jobs', jobId), {
       status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function approveAndVerifyJob(jobId: string): Promise<void> {
+  const path = `jobs/${jobId}`;
+  try {
+    await updateDoc(doc(db, 'jobs', jobId), {
+      status: 'approved',
+      verified: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateJobAiReview(jobId: string, aiReview: AiSafetyReview): Promise<void> {
+  const path = `jobs/${jobId}`;
+  try {
+    await updateDoc(doc(db, 'jobs', jobId), {
+      aiReview: {
+        verdict: aiReview.verdict,
+        score: Math.min(100, Math.max(0, Math.round(aiReview.score))),
+        summaryBn: aiReview.summaryBn.trim().slice(0, 580),
+        summaryEn: aiReview.summaryEn.trim().slice(0, 580),
+      },
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -301,6 +404,7 @@ export interface UpsertSkillProfileInput {
   contactPhone?: string;
   contactWhatsapp?: string;
   contactEmail?: string;
+  aiReview?: AiSafetyReview;
 }
 
 export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promise<string> {
@@ -308,6 +412,9 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
   if (!user) {
     throw new Error('Sign-in is required to publish a skill profile.');
   }
+
+  const isAdminUser =
+    user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   const profileId = input.existingId || `profile_${user.uid}`;
   const path = `skillProfiles/${profileId}`;
@@ -330,6 +437,35 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
 
   const normalizedAvatar = cleanAvatarUrl(input.avatarUrl);
 
+  const aiReview =
+    input.aiReview ||
+    (await analyzeListingForSafety({
+      kind: 'profile',
+      title: input.mainSkill,
+      titleBn: input.nameBn,
+      description: input.bio,
+      descriptionBn: input.bioBn,
+      budgetOrRate: input.expectedRate,
+      contactInfo: [
+        input.contactPhone,
+        input.contactWhatsapp,
+        input.contactEmail,
+        input.portfolioUrl,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      district: input.district,
+      ownerOrCompany: input.name,
+      extraNotes: `Experience: ${input.experience}`,
+    }));
+
+  const normalizedAiReview = {
+    verdict: aiReview.verdict,
+    score: Math.min(100, Math.max(0, Math.round(aiReview.score))),
+    summaryBn: aiReview.summaryBn.trim().slice(0, 580),
+    summaryEn: aiReview.summaryEn.trim().slice(0, 580),
+  };
+
   try {
     if (input.existingId) {
       const updatePayload: Record<string, unknown> = {
@@ -340,6 +476,7 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
         expectedRate: input.expectedRate.trim().slice(0, FIELD_LIMITS.budgetMax),
         district: input.district.trim().slice(0, FIELD_LIMITS.districtMax),
         bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
+        aiReview: normalizedAiReview,
         updatedAt: serverTimestamp(),
       };
       if (normalizedAvatar !== undefined) {
@@ -368,8 +505,9 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
       expectedRate: input.expectedRate.trim().slice(0, FIELD_LIMITS.budgetMax),
       district: input.district.trim().slice(0, FIELD_LIMITS.districtMax),
       bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
+      aiReview: normalizedAiReview,
       verified: false,
-      status: 'approved',
+      status: isAdminUser ? 'approved' : 'pending',
       authorId: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -397,6 +535,54 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
       input.existingId ? OperationType.UPDATE : OperationType.CREATE,
       path
     );
+  }
+}
+
+export async function updateProfileStatus(
+  profileId: string,
+  status: ListingStatus
+): Promise<void> {
+  const path = `skillProfiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'skillProfiles', profileId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function approveAndVerifyProfile(profileId: string): Promise<void> {
+  const path = `skillProfiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'skillProfiles', profileId), {
+      status: 'approved',
+      verified: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateProfileAiReview(
+  profileId: string,
+  aiReview: AiSafetyReview
+): Promise<void> {
+  const path = `skillProfiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'skillProfiles', profileId), {
+      aiReview: {
+        verdict: aiReview.verdict,
+        score: Math.min(100, Math.max(0, Math.round(aiReview.score))),
+        summaryBn: aiReview.summaryBn.trim().slice(0, 580),
+        summaryEn: aiReview.summaryEn.trim().slice(0, 580),
+      },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

@@ -93,6 +93,15 @@ export const SAHOJ_ENGLISH_URL =
   'https://realid916-hub.github.io/sahoj-english-privacy/download.html';
 export const SITE_CANONICAL_URL = 'https://realid916-hub.github.io/online-work/';
 
+export type AiSafetyVerdict = 'safe' | 'caution' | 'high_risk';
+
+export interface AiSafetyReview {
+  verdict: AiSafetyVerdict;
+  score: number;
+  summaryBn: string;
+  summaryEn: string;
+}
+
 export interface JobListing {
   id: string;
   title: string;
@@ -109,6 +118,8 @@ export interface JobListing {
   contactPhone?: string;
   contactWhatsapp?: string;
   contactEmail?: string;
+  images?: string[];
+  aiReview?: AiSafetyReview;
   verified?: boolean;
   status: ListingStatus;
   authorId: string;
@@ -133,6 +144,7 @@ export interface SkillProfile {
   contactPhone?: string;
   contactWhatsapp?: string;
   contactEmail?: string;
+  aiReview?: AiSafetyReview;
   verified?: boolean;
   status: ListingStatus;
   authorId: string;

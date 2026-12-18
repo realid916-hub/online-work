@@ -18,6 +18,10 @@ import {
   ExternalLink,
   Check,
   Users,
+  Images,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
 } from 'lucide-react';
 import {
   DISTRICTS,
@@ -64,7 +68,15 @@ export function FindWorkView({
   const [savedOnly, setSavedOnly] = useState(false);
   const [heroImgError, setHeroImgError] = useState(false);
   const [activeJob, setActiveJob] = useState<JobListing | null>(null);
+  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const openJobModal = (job: JobListing, imgIndex = 0) => {
+    setActiveJob(job);
+    setSelectedImageIdx(imgIndex);
+    setLightboxOpen(false);
+  };
 
   const savedSet = useMemo(() => new Set(savedJobIds), [savedJobIds]);
 
@@ -627,9 +639,29 @@ export function FindWorkView({
                       )}
                     </div>
 
+                    {job.images && job.images.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openJobModal(job, 0)}
+                        className="relative block w-full h-44 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 group cursor-pointer"
+                      >
+                        <img
+                          src={job.images[0]}
+                          alt={`${job.title} preview`}
+                          className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                        />
+                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 text-white text-xs font-semibold">
+                          <Images className="w-3.5 h-3.5" />
+                          <span>
+                            {job.images.length} {job.images.length === 1 ? 'photo' : 'photos'}
+                          </span>
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => setActiveJob(job)}
+                      onClick={() => openJobModal(job, 0)}
                       className="text-left block w-full group cursor-pointer"
                     >
                       <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors leading-snug">
@@ -668,7 +700,7 @@ export function FindWorkView({
 
                       <button
                         type="button"
-                        onClick={() => setActiveJob(job)}
+                        onClick={() => openJobModal(job, 0)}
                         className="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Details &amp; Apply
@@ -807,6 +839,86 @@ export function FindWorkView({
             </div>
 
             <div className="p-6 space-y-5">
+              {activeJob.images && activeJob.images.length > 0 && (() => {
+                const imgs = activeJob.images;
+                const safeIdx = Math.min(selectedImageIdx, imgs.length - 1);
+                return (
+                  <div className="space-y-2.5">
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setLightboxOpen(true)}
+                        className="block w-full h-56 sm:h-64 cursor-zoom-in"
+                      >
+                        <img
+                          src={imgs[safeIdx]}
+                          alt={`${activeJob.title} photo ${safeIdx + 1}`}
+                          className="w-full h-full object-contain bg-slate-950/5 dark:bg-slate-950/40"
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setLightboxOpen(true)}
+                        aria-label="Open fullscreen photo gallery"
+                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/75 text-white text-xs font-semibold hover:bg-slate-900 cursor-pointer"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                        <span>
+                          {safeIdx + 1}/{imgs.length}
+                        </span>
+                      </button>
+
+                      {imgs.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length)
+                            }
+                            aria-label="Previous photo"
+                            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/75 text-white flex items-center justify-center hover:bg-slate-900 cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedImageIdx((prev) => (prev + 1) % imgs.length)}
+                            aria-label="Next photo"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/75 text-white flex items-center justify-center hover:bg-slate-900 cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {imgs.length > 1 && (
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                        {imgs.map((imgUrl, idx) => (
+                          <button
+                            key={`modal-thumb-${idx}`}
+                            type="button"
+                            onClick={() => setSelectedImageIdx(idx)}
+                            className={`w-16 h-16 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
+                              idx === safeIdx
+                                ? 'border-emerald-600 ring-2 ring-emerald-500/30'
+                                : 'border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`Thumbnail ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 text-sm">
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">
@@ -908,6 +1020,65 @@ export function FindWorkView({
           </div>
         </div>
       )}
+      {/* Fullscreen Lightbox for Job Photos */}
+      {lightboxOpen && activeJob?.images && activeJob.images.length > 0 && (() => {
+        const imgs = activeJob.images;
+        const safeIdx = Math.min(selectedImageIdx, imgs.length - 1);
+        return (
+          <div
+            className="fixed inset-0 z-[60] bg-slate-950/90 flex flex-col items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Job photo lightbox"
+          >
+            <div className="w-full max-w-4xl flex items-center justify-between text-white mb-3">
+              <span className="text-xs sm:text-sm font-semibold truncate pr-4">
+                {activeJob.title} ({safeIdx + 1} / {imgs.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                aria-label="Close fullscreen photo"
+                className="w-9 h-9 rounded-lg bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative w-full max-w-4xl flex items-center justify-center">
+              {imgs.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length)
+                  }
+                  aria-label="Previous photo"
+                  className="absolute left-2 sm:left-4 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <img
+                src={imgs[safeIdx]}
+                alt={`${activeJob.title} enlarged view ${safeIdx + 1}`}
+                className="max-h-[80vh] max-w-full object-contain rounded-lg"
+              />
+
+              {imgs.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedImageIdx((prev) => (prev + 1) % imgs.length)}
+                  aria-label="Next photo"
+                  className="absolute right-2 sm:right-4 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

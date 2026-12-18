@@ -50,6 +50,38 @@ service cloud.firestore {
       return !(field in data) || data[field] is bool;
     }
 
+    function isValidAiReview(review) {
+      return review is map
+        && review.keys().hasAll(['verdict', 'score', 'summaryBn', 'summaryEn'])
+        && review.keys().hasOnly(['verdict', 'score', 'summaryBn', 'summaryEn'])
+        && review.verdict in ['safe', 'caution', 'high_risk']
+        && (review.score is int || review.score is float)
+        && review.score >= 0
+        && review.score <= 100
+        && isNonEmptyString(review.summaryBn, 2, 600)
+        && isNonEmptyString(review.summaryEn, 2, 600);
+    }
+
+    function isOptionalAiReview(data) {
+      return !('aiReview' in data)
+        || data.aiReview == null
+        || isValidAiReview(data.aiReview);
+    }
+
+    function isOptionalJobImages(data) {
+      return !('images' in data)
+        || data.images == null
+        || (
+          data.images is list
+          && data.images.size() <= 5
+          && (data.images.size() <= 0 || (data.images[0] is string && data.images[0].size() <= 100000))
+          && (data.images.size() <= 1 || (data.images[1] is string && data.images[1].size() <= 100000))
+          && (data.images.size() <= 2 || (data.images[2] is string && data.images[2].size() <= 100000))
+          && (data.images.size() <= 3 || (data.images[3] is string && data.images[3].size() <= 100000))
+          && (data.images.size() <= 4 || (data.images[4] is string && data.images[4].size() <= 100000))
+        );
+    }
+
     // --- Validation Blueprints ---
     function isValidUserAccount(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
@@ -73,7 +105,8 @@ service cloud.firestore {
         'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
         'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
         'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
-        'verified', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+        'images', 'aiReview', 'verified', 'status', 'authorId', 'authorName',
+        'createdAt', 'updatedAt'
       ])
       && isNonEmptyString(data.title, 3, 140)
       && isOptionalString(data, 'titleBn', 140)
@@ -89,6 +122,8 @@ service cloud.firestore {
       && isOptionalString(data, 'contactPhone', 60)
       && isOptionalString(data, 'contactWhatsapp', 60)
       && isOptionalString(data, 'contactEmail', 140)
+      && isOptionalJobImages(data)
+      && isOptionalAiReview(data)
       && isOptionalBool(data, 'verified')
       && data.status in ['pending', 'approved', 'rejected']
       && isValidId(data.authorId)
@@ -106,7 +141,7 @@ service cloud.firestore {
         'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
         'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
         'contactPhone', 'contactWhatsapp', 'contactEmail',
-        'verified', 'status', 'authorId', 'createdAt', 'updatedAt'
+        'aiReview', 'verified', 'status', 'authorId', 'createdAt', 'updatedAt'
       ])
       && isNonEmptyString(data.name, 2, 100)
       && isOptionalString(data, 'nameBn', 100)
@@ -122,6 +157,7 @@ service cloud.firestore {
       && isOptionalString(data, 'contactPhone', 60)
       && isOptionalString(data, 'contactWhatsapp', 60)
       && isOptionalString(data, 'contactEmail', 140)
+      && isOptionalAiReview(data)
       && isOptionalBool(data, 'verified')
       && data.status in ['approved', 'pending', 'rejected']
       && isValidId(data.authorId)
@@ -241,13 +277,15 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
               'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
-              'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
+              'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
+              'images', 'aiReview', 'updatedAt'
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'verified', 'title', 'titleBn', 'category', 'subSkill', 'workType',
+              'status', 'verified', 'aiReview', 'title', 'titleBn', 'category', 'subSkill', 'workType',
               'district', 'budgetOrSalary', 'description', 'descriptionBn',
-              'companyOrClient', 'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
+              'companyOrClient', 'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
+              'images', 'updatedAt'
             ]))
         );
       allow delete: if isSignedIn() && isValidId(jobId) && (existing().authorId == request.auth.uid || isAdmin());
@@ -270,7 +308,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
-        && incoming().status == 'approved';
+        && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
       allow update: if isSignedIn()
         && isValidId(profileId)
         && isValidSkillProfile(incoming())
@@ -280,15 +318,15 @@ service cloud.firestore {
         && (
           (existing().authorId == request.auth.uid
             && existing().status != 'rejected'
-            && incoming().status == existing().status
+            && (incoming().status == existing().status || incoming().status == 'pending')
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
+              'status', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
               'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
-              'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
+              'contactPhone', 'contactWhatsapp', 'contactEmail', 'aiReview', 'updatedAt'
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'verified', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
+              'status', 'verified', 'aiReview', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
               'experience', 'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
               'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))

@@ -106,6 +106,33 @@
           "type": "string",
           "maxLength": 140
         },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 100000
+          }
+        },
+        "aiReview": {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "enum": ["safe", "caution", "high_risk"]
+            },
+            "score": {
+              "type": "number"
+            },
+            "summaryBn": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "summaryEn": {
+              "type": "string",
+              "maxLength": 600
+            }
+          }
+        },
         "verified": {
           "type": "boolean"
         },
@@ -215,6 +242,26 @@
         "contactEmail": {
           "type": "string",
           "maxLength": 140
+        },
+        "aiReview": {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "enum": ["safe", "caution", "high_risk"]
+            },
+            "score": {
+              "type": "number"
+            },
+            "summaryBn": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "summaryEn": {
+              "type": "string",
+              "maxLength": 600
+            }
+          }
         },
         "verified": {
           "type": "boolean"

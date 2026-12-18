@@ -233,7 +233,9 @@ function OnlineWorkApp() {
     return [...firestoreReviews, ...SAMPLE_REVIEWS.filter((r) => !seen.has(r.id))];
   }, [firestoreReviews]);
 
-  const pendingAdminCount = adminJobs.filter((j) => j.status === 'pending').length;
+  const pendingAdminCount =
+    adminJobs.filter((j) => j.status === 'pending').length +
+    adminProfiles.filter((p) => p.status === 'pending').length;
 
   const handleSelectTab = (tab: AppTab) => {
     setActiveTab(tab);

@@ -1,5 +1,8 @@
-const TARGET_SIZE = 200;
-const MAX_DATA_URL_LENGTH = 65000;
+const PROFILE_TARGET_SIZE = 200;
+const PROFILE_MAX_DATA_URL_LENGTH = 65000;
+
+const JOB_MAX_DIMENSION = 600;
+const JOB_MAX_DATA_URL_LENGTH = 90000;
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -44,6 +47,31 @@ function renderCroppedSquareJpeg(
   return canvas.toDataURL('image/jpeg', quality);
 }
 
+function renderScaledJpeg(
+  img: HTMLImageElement,
+  maxDimension: number,
+  quality: number
+): string {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+  const outW = Math.max(1, Math.round(srcW * scale));
+  const outH = Math.max(1, Math.round(srcH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Browser canvas is unavailable for image compression.');
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.drawImage(img, 0, 0, outW, outH);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
 /**
  * Center-crops and compresses any image File to a 200x200px JPEG data URL
  * strictly under 65,000 characters so it can be stored safely in Firestore
@@ -58,13 +86,40 @@ export async function compressProfilePhoto(file: File): Promise<string> {
   const qualitySteps = [0.85, 0.72, 0.6, 0.48, 0.36, 0.25];
 
   for (const q of qualitySteps) {
-    const dataUrl = renderCroppedSquareJpeg(img, TARGET_SIZE, q);
-    if (dataUrl.length < MAX_DATA_URL_LENGTH) {
+    const dataUrl = renderCroppedSquareJpeg(img, PROFILE_TARGET_SIZE, q);
+    if (dataUrl.length < PROFILE_MAX_DATA_URL_LENGTH) {
       return dataUrl;
     }
   }
 
   throw new Error(
     'This image could not be compressed small enough. Please choose a simpler or smaller photo.'
+  );
+}
+
+/**
+ * Resizes proportionally (max 600px width/height) and compresses a job photo
+ * to a JPEG data URL strictly under 90,000 characters.
+ */
+export async function compressJobPhoto(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please select valid image files only (JPG, PNG, or WebP).');
+  }
+
+  const img = await loadImageFromFile(file);
+  const dimensionSteps = [JOB_MAX_DIMENSION, 480];
+  const qualitySteps = [0.82, 0.7, 0.58, 0.46, 0.35, 0.25];
+
+  for (const maxDim of dimensionSteps) {
+    for (const q of qualitySteps) {
+      const dataUrl = renderScaledJpeg(img, maxDim, q);
+      if (dataUrl.length < JOB_MAX_DATA_URL_LENGTH) {
+        return dataUrl;
+      }
+    }
+  }
+
+  throw new Error(
+    `Photo "${file.name}" is too detailed to compress under 90KB. Please choose a smaller image.`
   );
 }
