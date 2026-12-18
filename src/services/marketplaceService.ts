@@ -72,8 +72,10 @@ function mapAiReview(raw: unknown): AiSafetyReview | undefined {
 
 function mapJobDoc(id: string, data: Record<string, unknown>): JobListing & { _sortSec: number } {
   const images = Array.isArray(data.images)
-    ? data.images.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, 5)
-    : undefined;
+    ? data.images
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .slice(0, 5)
+    : [];
 
   return {
     id,
@@ -91,7 +93,7 @@ function mapJobDoc(id: string, data: Record<string, unknown>): JobListing & { _s
     contactPhone: data.contactPhone ? String(data.contactPhone) : undefined,
     contactWhatsapp: data.contactWhatsapp ? String(data.contactWhatsapp) : undefined,
     contactEmail: data.contactEmail ? String(data.contactEmail) : undefined,
-    images: images && images.length > 0 ? images : undefined,
+    images,
     aiReview: mapAiReview(data.aiReview),
     verified: Boolean(data.verified),
     status: data.status as ListingStatus,
@@ -110,7 +112,10 @@ function mapProfileDoc(
     id,
     name: String(data.name || ''),
     nameBn: data.nameBn ? String(data.nameBn) : undefined,
-    avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
+    avatarUrl:
+      typeof data.avatarUrl === 'string' && data.avatarUrl.trim().length > 0
+        ? data.avatarUrl
+        : undefined,
     mainSkill: String(data.mainSkill || ''),
     category: data.category as WorkCategory,
     experience: String(data.experience || ''),
@@ -242,6 +247,7 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     description: input.description.trim().slice(0, FIELD_LIMITS.descriptionMax),
     companyOrClient: input.companyOrClient.trim().slice(0, FIELD_LIMITS.companyMax),
     contactMethod: input.contactMethod.trim().slice(0, FIELD_LIMITS.contactMax),
+    images: cleanImages,
     aiReview: {
       verdict: aiReview.verdict,
       score: Math.min(100, Math.max(0, Math.round(aiReview.score))),
@@ -259,9 +265,6 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
     updatedAt: serverTimestamp(),
   };
 
-  if (cleanImages.length > 0) {
-    payload.images = cleanImages;
-  }
   if (input.titleBn?.trim()) {
     payload.titleBn = input.titleBn.trim().slice(0, FIELD_LIMITS.titleMax);
   }

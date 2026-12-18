@@ -163,9 +163,10 @@ export function PostWorkSkillView({
   );
 
   const handleJobImagesChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
+    // Copy FileList BEFORE resetting input value — Android Chrome empties live FileLists on reset.
+    const pickedFiles = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!fileList || fileList.length === 0) return;
+    if (pickedFiles.length === 0) return;
 
     const remainingSlots = 5 - jobImages.length;
     if (remainingSlots <= 0) {
@@ -173,7 +174,6 @@ export function PostWorkSkillView({
       return;
     }
 
-    const pickedFiles = Array.from(fileList);
     const filesToProcess = pickedFiles.slice(0, remainingSlots);
     setJobPhotoError(
       pickedFiles.length > remainingSlots
@@ -254,8 +254,10 @@ export function PostWorkSkillView({
   };
 
   const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    // Copy FileList BEFORE resetting input value for Android Chrome compatibility.
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
+    const file = files[0];
     if (!file) return;
 
     setPhotoError(null);
@@ -679,16 +681,27 @@ export function PostWorkSkillView({
                   <span className={LABEL_CLASS}>
                     Job / Work Photos · কাজের বা অফিসের ছবি (ঐচ্ছিক, ১–৫টি)
                   </span>
-                  <span className="text-xs font-mono-tabular font-semibold text-slate-600 dark:text-slate-300">
-                    {jobImages.length}/5 photos
+                  <span className="text-xs font-mono-tabular font-semibold text-emerald-800 dark:text-emerald-400">
+                    {jobImages.length}/5 photos attached
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    id="job-photos-input"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={jobImages.length >= 5 || compressingJobImages}
+                    onChange={handleJobImagesChange}
+                    className="sr-only"
+                  />
                   <label
+                    htmlFor="job-photos-input"
+                    aria-disabled={jobImages.length >= 5 || compressingJobImages}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
                       jobImages.length >= 5 || compressingJobImages
-                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed pointer-events-none'
                         : 'bg-slate-900 dark:bg-emerald-700 text-white hover:bg-slate-800 dark:hover:bg-emerald-600 cursor-pointer'
                     }`}
                   >
@@ -699,19 +712,11 @@ export function PostWorkSkillView({
                     )}
                     <span>
                       {compressingJobImages
-                        ? 'Compressing Photos...'
+                        ? 'Compressing photos...'
                         : jobImages.length >= 5
                         ? 'Max 5 Photos Reached'
                         : 'Add Job Photos · ছবি যোগ করুন'}
                     </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      disabled={jobImages.length >= 5 || compressingJobImages}
-                      onChange={handleJobImagesChange}
-                      className="sr-only"
-                    />
                   </label>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Shop/office photo, job circular, or sample work. Automatically compressed in browser (max 5).
@@ -724,7 +729,7 @@ export function PostWorkSkillView({
                   </p>
                 )}
 
-                {jobImages.length > 0 && (
+                {(jobImages.length > 0 || compressingJobImages) && (
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 pt-1">
                     {jobImages.map((imgSrc, idx) => (
                       <div
@@ -749,6 +754,12 @@ export function PostWorkSkillView({
                         </button>
                       </div>
                     ))}
+                    {compressingJobImages && jobImages.length < 5 && (
+                      <div className="aspect-square rounded-lg border border-dashed border-emerald-400 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 flex flex-col items-center justify-center gap-1 text-emerald-700 dark:text-emerald-400">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span className="text-[10px] font-semibold">Processing...</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -770,10 +781,18 @@ export function PostWorkSkillView({
                 <button
                   type="submit"
                   disabled={submitting || compressingJobImages}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                 >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>{submitting ? 'AI Checking & Submitting...' : 'Submit Job Post'}</span>
+                  {(submitting || compressingJobImages) && (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  )}
+                  <span>
+                    {compressingJobImages
+                      ? 'Compressing photos...'
+                      : submitting
+                      ? 'AI Checking & Submitting...'
+                      : 'Submit Job Post'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -821,16 +840,23 @@ export function PostWorkSkillView({
 
                   <div className="space-y-2 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-emerald-600 transition-colors cursor-pointer">
+                      <input
+                        id="profile-photo-input"
+                        type="file"
+                        accept="image/*"
+                        disabled={compressingPhoto}
+                        onChange={handlePhotoChange}
+                        className="sr-only"
+                      />
+                      <label
+                        htmlFor="profile-photo-input"
+                        aria-disabled={compressingPhoto}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-emerald-600 transition-colors ${
+                          compressingPhoto ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                        }`}
+                      >
                         <Upload className="w-3.5 h-3.5" />
-                        <span>{compressingPhoto ? 'Compressing...' : 'Upload Photo · ছবি বাছাই'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          disabled={compressingPhoto}
-                          onChange={handlePhotoChange}
-                          className="sr-only"
-                        />
+                        <span>{compressingPhoto ? 'Compressing photo...' : 'Upload Photo · ছবি বাছাই'}</span>
                       </label>
 
                       {profAvatarUrl && (
@@ -1069,11 +1095,15 @@ export function PostWorkSkillView({
                 <button
                   type="submit"
                   disabled={submitting || compressingPhoto}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {(submitting || compressingPhoto) && (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  )}
                   <span>
-                    {submitting
+                    {compressingPhoto
+                      ? 'Compressing photo...'
+                      : submitting
                       ? 'AI Checking & Saving...'
                       : existingProfile
                       ? 'Update Skill Profile'
@@ -1097,7 +1127,7 @@ export function PostWorkSkillView({
                     key={job.id}
                     className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="space-y-0.5">
+                    <div className="space-y-1.5">
                       <div className="text-xs text-slate-500 dark:text-slate-400">
                         Job Post ·{' '}
                         <span
@@ -1111,10 +1141,30 @@ export function PostWorkSkillView({
                         >
                           Status: {job.status}
                         </span>
+                        {job.images && job.images.length > 0 && (
+                          <>
+                            <span aria-hidden="true"> · </span>
+                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                              {job.images.length} {job.images.length === 1 ? 'photo' : 'photos'}
+                            </span>
+                          </>
+                        )}
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         {job.title}
                       </h3>
+                      {job.images && job.images.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {job.images.map((imgUrl, idx) => (
+                            <img
+                              key={`${job.id}-mine-${idx}`}
+                              src={imgUrl}
+                              alt={`${job.title} photo ${idx + 1}`}
+                              className="w-12 h-12 rounded-md object-cover border border-slate-200 dark:border-slate-700"
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"

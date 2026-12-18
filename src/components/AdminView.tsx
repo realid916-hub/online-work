@@ -658,6 +658,31 @@ export function AdminView({
                   <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
                     {job.title}
                   </p>
+                  {job.images && job.images.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1.5">
+                      {job.images.map((imgUrl, idx) => (
+                        <button
+                          key={`${job.id}-rev-img-${idx}`}
+                          type="button"
+                          onClick={() =>
+                            setPhotoPreview({
+                              title: job.title,
+                              images: job.images || [],
+                              index: idx,
+                            })
+                          }
+                          aria-label={`View photo ${idx + 1} for ${job.title}`}
+                          className="w-10 h-10 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-emerald-600 cursor-pointer shrink-0"
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={`${job.title} attachment ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
