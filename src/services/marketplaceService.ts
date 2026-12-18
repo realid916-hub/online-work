@@ -203,8 +203,10 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
         .slice(0, 5)
     : [];
   for (const img of cleanImages) {
-    if (img.length > 100000) {
-      throw new Error('One of the uploaded job photos exceeds the maximum allowed size.');
+    if (img.length >= 80000) {
+      throw new Error(
+        'One of the uploaded job photos exceeds 80,000 characters. Please remove it or upload a smaller image.'
+      );
     }
   }
 

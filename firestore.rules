@@ -47,19 +47,22 @@ service cloud.firestore {
     }
 
     function isOptionalBool(data, field) {
-      return !(field in data) || data[field] is bool;
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is int || data[field] is float;
     }
 
     function isValidAiReview(review) {
       return review is map
-        && review.keys().hasAll(['verdict', 'score', 'summaryBn', 'summaryEn'])
-        && review.keys().hasOnly(['verdict', 'score', 'summaryBn', 'summaryEn'])
+        && review.keys().hasAll(['verdict', 'score'])
         && review.verdict in ['safe', 'caution', 'high_risk']
         && (review.score is int || review.score is float)
         && review.score >= 0
         && review.score <= 100
-        && isNonEmptyString(review.summaryBn, 2, 600)
-        && isNonEmptyString(review.summaryEn, 2, 600);
+        && isOptionalString(review, 'summaryBn', 2500)
+        && isOptionalString(review, 'summaryEn', 2500);
     }
 
     function isOptionalAiReview(data) {
@@ -74,11 +77,11 @@ service cloud.firestore {
         || (
           data.images is list
           && data.images.size() <= 5
-          && (data.images.size() <= 0 || (data.images[0] is string && data.images[0].size() <= 100000))
-          && (data.images.size() <= 1 || (data.images[1] is string && data.images[1].size() <= 100000))
-          && (data.images.size() <= 2 || (data.images[2] is string && data.images[2].size() <= 100000))
-          && (data.images.size() <= 3 || (data.images[3] is string && data.images[3].size() <= 100000))
-          && (data.images.size() <= 4 || (data.images[4] is string && data.images[4].size() <= 100000))
+          && (data.images.size() < 1 || (data.images[0] is string && data.images[0].size() <= 100000))
+          && (data.images.size() < 2 || (data.images[1] is string && data.images[1].size() <= 100000))
+          && (data.images.size() < 3 || (data.images[2] is string && data.images[2].size() <= 100000))
+          && (data.images.size() < 4 || (data.images[3] is string && data.images[3].size() <= 100000))
+          && (data.images.size() < 5 || (data.images[4] is string && data.images[4].size() <= 100000))
         );
     }
 
@@ -87,9 +90,9 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
-        && isNonEmptyString(data.displayName, 1, 100)
-        && data.email is string && data.email.size() <= 160
-        && isOptionalString(data, 'photoURL', 500)
+        && isNonEmptyString(data.displayName, 1, 350)
+        && data.email is string && data.email.size() <= 200
+        && isOptionalString(data, 'photoURL', 1000)
         && data.role in ['member', 'admin']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -105,29 +108,31 @@ service cloud.firestore {
         'title', 'titleBn', 'category', 'subSkill', 'workType', 'district',
         'budgetOrSalary', 'description', 'descriptionBn', 'companyOrClient',
         'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
-        'images', 'aiReview', 'verified', 'status', 'authorId', 'authorName',
-        'createdAt', 'updatedAt'
+        'images', 'aiReview', 'verified', 'rating', 'reviewCount',
+        'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
       ])
-      && isNonEmptyString(data.title, 3, 140)
-      && isOptionalString(data, 'titleBn', 140)
+      && isNonEmptyString(data.title, 2, 500)
+      && isOptionalString(data, 'titleBn', 500)
       && data.category in ['online-freelancing', 'office-general', 'local-skilled']
-      && isNonEmptyString(data.subSkill, 2, 80)
+      && isNonEmptyString(data.subSkill, 2, 300)
       && data.workType in ['online-remote', 'local-district']
-      && isNonEmptyString(data.district, 2, 60)
-      && isNonEmptyString(data.budgetOrSalary, 2, 80)
-      && isNonEmptyString(data.description, 10, 2000)
-      && isOptionalString(data, 'descriptionBn', 2000)
-      && isNonEmptyString(data.companyOrClient, 2, 120)
-      && isNonEmptyString(data.contactMethod, 3, 140)
-      && isOptionalString(data, 'contactPhone', 60)
-      && isOptionalString(data, 'contactWhatsapp', 60)
-      && isOptionalString(data, 'contactEmail', 140)
+      && isNonEmptyString(data.district, 2, 240)
+      && isNonEmptyString(data.budgetOrSalary, 2, 320)
+      && isNonEmptyString(data.description, 5, 8000)
+      && isOptionalString(data, 'descriptionBn', 8000)
+      && isNonEmptyString(data.companyOrClient, 2, 480)
+      && isNonEmptyString(data.contactMethod, 2, 560)
+      && isOptionalString(data, 'contactPhone', 180)
+      && isOptionalString(data, 'contactWhatsapp', 180)
+      && isOptionalString(data, 'contactEmail', 240)
       && isOptionalJobImages(data)
       && isOptionalAiReview(data)
       && isOptionalBool(data, 'verified')
+      && isOptionalNumber(data, 'rating')
+      && isOptionalNumber(data, 'reviewCount')
       && data.status in ['pending', 'approved', 'rejected']
       && isValidId(data.authorId)
-      && isNonEmptyString(data.authorName, 1, 100)
+      && isNonEmptyString(data.authorName, 1, 350)
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -141,24 +146,27 @@ service cloud.firestore {
         'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category', 'experience',
         'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
         'contactPhone', 'contactWhatsapp', 'contactEmail',
-        'aiReview', 'verified', 'status', 'authorId', 'createdAt', 'updatedAt'
+        'aiReview', 'verified', 'rating', 'reviewCount',
+        'status', 'authorId', 'createdAt', 'updatedAt'
       ])
-      && isNonEmptyString(data.name, 2, 100)
-      && isOptionalString(data, 'nameBn', 100)
+      && isNonEmptyString(data.name, 2, 360)
+      && isOptionalString(data, 'nameBn', 360)
       && isOptionalString(data, 'avatarUrl', 100000)
-      && isNonEmptyString(data.mainSkill, 2, 100)
+      && isNonEmptyString(data.mainSkill, 2, 360)
       && data.category in ['online-freelancing', 'office-general', 'local-skilled']
-      && isNonEmptyString(data.experience, 1, 60)
-      && isNonEmptyString(data.expectedRate, 2, 80)
-      && isNonEmptyString(data.district, 2, 60)
-      && isNonEmptyString(data.bio, 10, 1500)
-      && isOptionalString(data, 'bioBn', 1500)
-      && isOptionalString(data, 'portfolioUrl', 300)
-      && isOptionalString(data, 'contactPhone', 60)
-      && isOptionalString(data, 'contactWhatsapp', 60)
-      && isOptionalString(data, 'contactEmail', 140)
+      && isNonEmptyString(data.experience, 1, 240)
+      && isNonEmptyString(data.expectedRate, 2, 320)
+      && isNonEmptyString(data.district, 2, 240)
+      && isNonEmptyString(data.bio, 5, 6000)
+      && isOptionalString(data, 'bioBn', 6000)
+      && isOptionalString(data, 'portfolioUrl', 600)
+      && isOptionalString(data, 'contactPhone', 180)
+      && isOptionalString(data, 'contactWhatsapp', 180)
+      && isOptionalString(data, 'contactEmail', 240)
       && isOptionalAiReview(data)
       && isOptionalBool(data, 'verified')
+      && isOptionalNumber(data, 'rating')
+      && isOptionalNumber(data, 'reviewCount')
       && data.status in ['approved', 'pending', 'rejected']
       && isValidId(data.authorId)
       && data.createdAt is timestamp
@@ -170,19 +178,19 @@ service cloud.firestore {
         && data.keys().hasOnly(['profileId', 'rating', 'comment', 'authorId', 'authorName', 'createdAt'])
         && isValidId(data.profileId)
         && data.rating is int && data.rating >= 1 && data.rating <= 5
-        && isNonEmptyString(data.comment, 2, 500)
+        && isNonEmptyString(data.comment, 2, 1800)
         && isValidId(data.authorId)
-        && isNonEmptyString(data.authorName, 1, 100)
+        && isNonEmptyString(data.authorName, 1, 350)
         && data.createdAt is timestamp;
     }
 
     function isValidContactMessage(data) {
       return data.keys().hasAll(['name', 'emailOrPhone', 'subject', 'message', 'status', 'createdAt'])
         && data.keys().hasOnly(['name', 'emailOrPhone', 'subject', 'message', 'status', 'createdAt'])
-        && isNonEmptyString(data.name, 2, 100)
-        && isNonEmptyString(data.emailOrPhone, 3, 140)
-        && isNonEmptyString(data.subject, 2, 140)
-        && isNonEmptyString(data.message, 5, 2000)
+        && isNonEmptyString(data.name, 2, 350)
+        && isNonEmptyString(data.emailOrPhone, 3, 450)
+        && isNonEmptyString(data.subject, 2, 500)
+        && isNonEmptyString(data.message, 5, 8000)
         && data.status in ['new', 'resolved']
         && data.createdAt is timestamp;
     }
@@ -191,19 +199,19 @@ service cloud.firestore {
       return data.keys().hasAll(['enabled', 'sponsorName', 'title', 'description', 'ctaText', 'linkUrl', 'updatedAt'])
         && data.keys().hasOnly(['enabled', 'sponsorName', 'title', 'titleBn', 'description', 'ctaText', 'linkUrl', 'updatedAt'])
         && data.enabled is bool
-        && isNonEmptyString(data.sponsorName, 2, 100)
-        && isNonEmptyString(data.title, 2, 120)
-        && isOptionalString(data, 'titleBn', 120)
-        && isNonEmptyString(data.description, 4, 400)
-        && isNonEmptyString(data.ctaText, 2, 60)
-        && isNonEmptyString(data.linkUrl, 4, 300)
+        && isNonEmptyString(data.sponsorName, 2, 350)
+        && isNonEmptyString(data.title, 2, 420)
+        && isOptionalString(data, 'titleBn', 420)
+        && isNonEmptyString(data.description, 4, 1500)
+        && isNonEmptyString(data.ctaText, 2, 240)
+        && isNonEmptyString(data.linkUrl, 4, 600)
         && data.updatedAt is timestamp;
     }
 
     function isValidAdminMarker(data) {
       return data.keys().hasAll(['email', 'grantedAt'])
         && data.keys().hasOnly(['email', 'grantedAt'])
-        && data.email is string && data.email.size() <= 160
+        && data.email is string && data.email.size() <= 200
         && data.grantedAt is timestamp;
     }
 
@@ -263,7 +271,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
-        && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
+        && incoming().status in ['pending', 'approved'];
       allow update: if isSignedIn()
         && isValidId(jobId)
         && isValidJobListing(incoming())
@@ -282,7 +290,8 @@ service cloud.firestore {
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'verified', 'aiReview', 'title', 'titleBn', 'category', 'subSkill', 'workType',
+              'status', 'verified', 'aiReview', 'rating', 'reviewCount',
+              'title', 'titleBn', 'category', 'subSkill', 'workType',
               'district', 'budgetOrSalary', 'description', 'descriptionBn',
               'companyOrClient', 'contactMethod', 'contactPhone', 'contactWhatsapp', 'contactEmail',
               'images', 'updatedAt'
@@ -308,7 +317,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
-        && (incoming().status == 'pending' || (isAdmin() && incoming().status == 'approved'));
+        && incoming().status in ['pending', 'approved'];
       allow update: if isSignedIn()
         && isValidId(profileId)
         && isValidSkillProfile(incoming())
@@ -326,7 +335,8 @@ service cloud.firestore {
             ]))
           || (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'verified', 'aiReview', 'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
+              'status', 'verified', 'aiReview', 'rating', 'reviewCount',
+              'name', 'nameBn', 'avatarUrl', 'mainSkill', 'category',
               'experience', 'expectedRate', 'district', 'bio', 'bioBn', 'portfolioUrl',
               'contactPhone', 'contactWhatsapp', 'contactEmail', 'updatedAt'
             ]))

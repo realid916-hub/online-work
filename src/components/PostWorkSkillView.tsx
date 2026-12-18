@@ -52,6 +52,21 @@ const INPUT_CLASS =
 
 const LABEL_CLASS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
 
+function formatSubmitError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
+    if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+      const target = parsed.path ? ` (${parsed.path})` : '';
+      return `Save failed${target}: ${parsed.error}`;
+    }
+  } catch {
+    // Plain error string
+  }
+  return raw;
+}
+
 export function PostWorkSkillView({
   user,
   myJobs,
@@ -231,7 +246,7 @@ export function PostWorkSkillView({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to post job listing.',
+        text: formatSubmitError(err, 'Failed to post job listing. Please try again.'),
       });
     } finally {
       setSubmitting(false);
@@ -292,7 +307,7 @@ export function PostWorkSkillView({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to save skill profile.',
+        text: formatSubmitError(err, 'Failed to save skill profile. Please try again.'),
       });
     } finally {
       setSubmitting(false);
@@ -738,6 +753,16 @@ export function PostWorkSkillView({
                 )}
               </div>
 
+              {feedback && feedback.type === 'error' && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 p-3.5 rounded-xl border bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200 text-xs sm:text-sm"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
+                  <span>{feedback.text}</span>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   All submissions undergo AI Safety check and Owner Admin approval to prevent scams.
@@ -1026,6 +1051,16 @@ export function PostWorkSkillView({
                   />
                 </div>
               </div>
+
+              {feedback && feedback.type === 'error' && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 p-3.5 rounded-xl border bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200 text-xs sm:text-sm"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
+                  <span>{feedback.text}</span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <p className="text-xs text-slate-500 dark:text-slate-400">

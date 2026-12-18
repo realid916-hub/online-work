@@ -136,6 +136,12 @@
         "verified": {
           "type": "boolean"
         },
+        "rating": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
         "status": {
           "type": "string",
           "enum": ["pending", "approved", "rejected"]
@@ -265,6 +271,12 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
         },
         "status": {
           "type": "string",

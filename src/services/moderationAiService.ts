@@ -154,15 +154,27 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-export async function analyzeListingForSafety(
-  input: ModerationListingInput
-): Promise<AiSafetyReview> {
-  // Always compute rule baseline first so obvious scam keywords never slip past
-  const baseline = analyzeListingWithRules(input);
-  if (baseline.verdict === 'high_risk') {
-    return baseline;
-  }
+const AI_CHECK_TIMEOUT_MS = 4000;
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
+async function runLiveAiCheck(
+  input: ModerationListingInput,
+  baseline: AiSafetyReview
+): Promise<AiSafetyReview | null> {
   const prompt = [
     `Inspect this Bangladeshi ${input.kind === 'job' ? 'Job Advertisement' : 'Skill Profile'} submission for Online Work fraud & quality moderation:`,
     `Title / Skill: ${input.title}${input.titleBn ? ` (${input.titleBn})` : ''}`,
@@ -183,8 +195,8 @@ export async function analyzeListingForSafety(
     'Return JSON with:',
     '- verdict: "safe", "caution", or "high_risk"',
     '- score: integer 0-100 (100 = completely trustworthy)',
-    '- summaryBn: concise 1-2 sentence explanation in natural Bangla (under 400 chars)',
-    '- summaryEn: concise 1-2 sentence explanation in English (under 400 chars)',
+    '- summaryBn: concise 1-2 sentence explanation in natural Bangla (under 300 chars)',
+    '- summaryEn: concise 1-2 sentence explanation in English (under 350 chars)',
   ]
     .filter(Boolean)
     .join('\n');
@@ -198,47 +210,67 @@ export async function analyzeListingForSafety(
     },
   });
 
-  const ai = getFirebaseAI();
-  const candidateModels = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+  try {
+    const ai = getFirebaseAI();
+    const candidateModels = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
 
-  for (const modelName of candidateModels) {
-    try {
-      const model = getGenerativeModel(ai, {
-        model: modelName,
-        systemInstruction:
-          'You are a strict trust-and-safety moderator for a Bangladeshi jobs and freelancing marketplace. Protect users from advance-fee bKash scams, betting spam, and fake offers while keeping honest listings safe.',
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema,
-        },
-      });
+    for (const modelName of candidateModels) {
+      try {
+        const model = getGenerativeModel(ai, {
+          model: modelName,
+          systemInstruction:
+            'You are a strict trust-and-safety moderator for a Bangladeshi jobs and freelancing marketplace. Protect users from advance-fee bKash scams, betting spam, and fake offers while keeping honest listings safe.',
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema,
+          },
+        });
 
-      const res = await model.generateContent(prompt);
-      const parsed = parseJsonObject(res.response.text());
+        const res = await model.generateContent(prompt);
+        const parsed = parseJsonObject(res.response.text());
 
-      if (
-        parsed &&
-        typeof parsed.summaryBn === 'string' &&
-        parsed.summaryBn.trim().length >= 2 &&
-        typeof parsed.summaryEn === 'string' &&
-        parsed.summaryEn.trim().length >= 2
-      ) {
-        const aiScore = clampScore(Number(parsed.score));
-        const finalScore = Math.min(aiScore, baseline.verdict === 'caution' ? Math.min(aiScore, 72) : aiScore);
-        const aiVerdict = normalizeVerdict(parsed.verdict, finalScore);
+        if (
+          parsed &&
+          typeof parsed.summaryBn === 'string' &&
+          parsed.summaryBn.trim().length >= 2 &&
+          typeof parsed.summaryEn === 'string' &&
+          parsed.summaryEn.trim().length >= 2
+        ) {
+          const aiScore = clampScore(Number(parsed.score));
+          const finalScore = Math.min(
+            aiScore,
+            baseline.verdict === 'caution' ? Math.min(aiScore, 72) : aiScore
+          );
+          const aiVerdict = normalizeVerdict(parsed.verdict, finalScore);
 
-        return {
-          verdict:
-            baseline.verdict === 'caution' && aiVerdict === 'safe' ? 'caution' : aiVerdict,
-          score: finalScore,
-          summaryBn: parsed.summaryBn.trim().slice(0, 580),
-          summaryEn: parsed.summaryEn.trim().slice(0, 580),
-        };
+          return {
+            verdict:
+              baseline.verdict === 'caution' && aiVerdict === 'safe' ? 'caution' : aiVerdict,
+            score: finalScore,
+            summaryBn: parsed.summaryBn.trim().slice(0, 500),
+            summaryEn: parsed.summaryEn.trim().slice(0, 500),
+          };
+        }
+      } catch {
+        // Fall through to next model or rule-based fallback
       }
-    } catch {
-      // Fall through to next model or rule-based fallback
     }
+  } catch {
+    // Firebase AI unavailable; use rule-based fallback
   }
 
-  return baseline;
+  return null;
+}
+
+export async function analyzeListingForSafety(
+  input: ModerationListingInput
+): Promise<AiSafetyReview> {
+  // Always compute rule baseline first so obvious scam keywords never slip past
+  const baseline = analyzeListingWithRules(input);
+  if (baseline.verdict === 'high_risk') {
+    return baseline;
+  }
+
+  const aiResult = await withTimeout(runLiveAiCheck(input, baseline), AI_CHECK_TIMEOUT_MS);
+  return aiResult || baseline;
 }

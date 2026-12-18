@@ -2,7 +2,7 @@ const PROFILE_TARGET_SIZE = 200;
 const PROFILE_MAX_DATA_URL_LENGTH = 65000;
 
 const JOB_MAX_DIMENSION = 600;
-const JOB_MAX_DATA_URL_LENGTH = 90000;
+const JOB_MAX_DATA_URL_LENGTH = 80000;
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -99,7 +99,8 @@ export async function compressProfilePhoto(file: File): Promise<string> {
 
 /**
  * Resizes proportionally (max 600px width/height) and compresses a job photo
- * to a JPEG data URL strictly under 90,000 characters.
+ * to a JPEG data URL strictly under 80,000 characters so up to 5 photos stay
+ * safely below Firestore's 1MB document limit.
  */
 export async function compressJobPhoto(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) {
@@ -107,8 +108,8 @@ export async function compressJobPhoto(file: File): Promise<string> {
   }
 
   const img = await loadImageFromFile(file);
-  const dimensionSteps = [JOB_MAX_DIMENSION, 480];
-  const qualitySteps = [0.82, 0.7, 0.58, 0.46, 0.35, 0.25];
+  const dimensionSteps = [JOB_MAX_DIMENSION, 480, 360];
+  const qualitySteps = [0.8, 0.68, 0.56, 0.44, 0.34, 0.25, 0.18];
 
   for (const maxDim of dimensionSteps) {
     for (const q of qualitySteps) {
@@ -120,6 +121,6 @@ export async function compressJobPhoto(file: File): Promise<string> {
   }
 
   throw new Error(
-    `Photo "${file.name}" is too detailed to compress under 90KB. Please choose a smaller image.`
+    `Photo "${file.name}" is too detailed to compress under 80,000 characters. Please choose a smaller image.`
   );
 }
