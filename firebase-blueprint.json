@@ -110,7 +110,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "maxLength": 100000
+            "maxLength": 180000
           }
         },
         "aiReview": {

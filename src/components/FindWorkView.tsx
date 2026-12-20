@@ -39,6 +39,7 @@ import {
   toTelHref,
   toWhatsAppHref,
 } from '../utils/contactHelpers';
+import { ZoomableImageLightbox } from './ZoomableImageLightbox';
 
 interface FindWorkViewProps {
   jobs: JobListing[];
@@ -860,12 +861,12 @@ export function FindWorkView({
                       <button
                         type="button"
                         onClick={() => setLightboxOpen(true)}
-                        aria-label="Open fullscreen photo gallery"
-                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/75 text-white text-xs font-semibold hover:bg-slate-900 cursor-pointer"
+                        aria-label="Open zoomable fullscreen photo gallery"
+                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/80 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors cursor-pointer"
                       >
                         <Maximize2 className="w-3.5 h-3.5" />
                         <span>
-                          {safeIdx + 1}/{imgs.length}
+                          Zoom · {safeIdx + 1}/{imgs.length}
                         </span>
                       </button>
 
@@ -1020,65 +1021,16 @@ export function FindWorkView({
           </div>
         </div>
       )}
-      {/* Fullscreen Lightbox for Job Photos */}
-      {lightboxOpen && activeJob?.images && activeJob.images.length > 0 && (() => {
-        const imgs = activeJob.images;
-        const safeIdx = Math.min(selectedImageIdx, imgs.length - 1);
-        return (
-          <div
-            className="fixed inset-0 z-[60] bg-slate-950/90 flex flex-col items-center justify-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Job photo lightbox"
-          >
-            <div className="w-full max-w-4xl flex items-center justify-between text-white mb-3">
-              <span className="text-xs sm:text-sm font-semibold truncate pr-4">
-                {activeJob.title} ({safeIdx + 1} / {imgs.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(false)}
-                aria-label="Close fullscreen photo"
-                className="w-9 h-9 rounded-lg bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="relative w-full max-w-4xl flex items-center justify-center">
-              {imgs.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length)
-                  }
-                  aria-label="Previous photo"
-                  className="absolute left-2 sm:left-4 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-              )}
-
-              <img
-                src={imgs[safeIdx]}
-                alt={`${activeJob.title} enlarged view ${safeIdx + 1}`}
-                className="max-h-[80vh] max-w-full object-contain rounded-lg"
-              />
-
-              {imgs.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedImageIdx((prev) => (prev + 1) % imgs.length)}
-                  aria-label="Next photo"
-                  className="absolute right-2 sm:right-4 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })()}
+      {/* Zoomable Fullscreen Lightbox for Job Circulars & Photos */}
+      {lightboxOpen && activeJob?.images && activeJob.images.length > 0 && (
+        <ZoomableImageLightbox
+          title={activeJob.title}
+          images={activeJob.images}
+          index={selectedImageIdx}
+          onIndexChange={setSelectedImageIdx}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ShieldCheck,
@@ -15,34 +15,45 @@ import {
   Images,
   AlertTriangle,
   ShieldAlert,
-  X,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
+  UserPlus,
+  Pencil,
+  Camera,
+  Upload,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   ADMIN_EMAIL,
+  DISTRICTS,
+  FIELD_LIMITS,
+  WORK_CATEGORIES,
   type AiSafetyReview,
   type ContactMessage,
   type JobListing,
   type SkillProfile,
   type SponsorBanner,
+  type WorkCategory,
 } from '../types';
 import {
   approveAndVerifyJob,
   approveAndVerifyProfile,
+  createAdminSkillProfile,
   deleteContactMessage,
   deleteJobListing,
   deleteSkillProfile,
   saveFeaturedSponsor,
   toggleJobVerified,
   toggleProfileVerified,
+  updateAdminSkillProfile,
   updateJobAiReview,
   updateJobStatus,
   updateProfileAiReview,
   updateProfileStatus,
 } from '../services/marketplaceService';
 import { analyzeListingForSafety } from '../services/moderationAiService';
+import { compressProfilePhoto } from '../utils/imageCompression';
+import { ZoomableImageLightbox } from './ZoomableImageLightbox';
 
 interface AdminViewProps {
   user: User | null;
@@ -149,6 +160,9 @@ export function AdminView({
   onOpenAuth,
   onRefresh,
 }: AdminViewProps) {
+  const [activeAdminTab, setActiveAdminTab] = useState<'moderation' | 'create-profiles'>(
+    'moderation'
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [aiCheckingId, setAiCheckingId] = useState<string | null>(null);
   const [sponsorDraft, setSponsorDraft] = useState<SponsorBanner>(sponsorBanner);
@@ -159,6 +173,28 @@ export function AdminView({
     images: string[];
     index: number;
   } | null>(null);
+
+  // Admin Multi-Profile Creator state
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [workerName, setWorkerName] = useState('');
+  const [workerNameBn, setWorkerNameBn] = useState('');
+  const [workerAvatarUrl, setWorkerAvatarUrl] = useState<string | null>(null);
+  const [workerPhotoCompressing, setWorkerPhotoCompressing] = useState(false);
+  const [workerPhotoError, setWorkerPhotoError] = useState<string | null>(null);
+  const [workerSkill, setWorkerSkill] = useState('');
+  const [workerCategory, setWorkerCategory] = useState<WorkCategory>('local-skilled');
+  const [workerExperience, setWorkerExperience] = useState('');
+  const [workerRate, setWorkerRate] = useState('');
+  const [workerDistrict, setWorkerDistrict] = useState<string>('Cumilla');
+  const [workerBio, setWorkerBio] = useState('');
+  const [workerBioBn, setWorkerBioBn] = useState('');
+  const [workerPortfolio, setWorkerPortfolio] = useState('');
+  const [workerPhone, setWorkerPhone] = useState('');
+  const [workerWhatsapp, setWorkerWhatsapp] = useState('');
+  const [workerEmail, setWorkerEmail] = useState('');
+  const [savingWorker, setSavingWorker] = useState(false);
+  const [workerError, setWorkerError] = useState<string | null>(null);
+  const [workerSuccess, setWorkerSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     setSponsorDraft(sponsorBanner);
@@ -199,6 +235,132 @@ export function AdminView({
   const reviewedJobs = adminJobs.filter((j) => j.status !== 'pending');
   const pendingProfiles = adminProfiles.filter((p) => p.status === 'pending');
   const reviewedProfiles = adminProfiles.filter((p) => p.status !== 'pending');
+  const adminCreatedProfiles = adminProfiles.filter(
+    (p) => p.authorId === user.uid && p.id !== `profile_${user.uid}`
+  );
+
+  const resetWorkerForm = () => {
+    setEditingProfileId(null);
+    setWorkerName('');
+    setWorkerNameBn('');
+    setWorkerAvatarUrl(null);
+    setWorkerPhotoError(null);
+    setWorkerSkill('');
+    setWorkerCategory('local-skilled');
+    setWorkerExperience('');
+    setWorkerRate('');
+    setWorkerDistrict('Cumilla');
+    setWorkerBio('');
+    setWorkerBioBn('');
+    setWorkerPortfolio('');
+    setWorkerPhone('');
+    setWorkerWhatsapp('');
+    setWorkerEmail('');
+    setWorkerError(null);
+  };
+
+  const startEditProfile = (prof: SkillProfile) => {
+    setEditingProfileId(prof.id);
+    setWorkerName(prof.name);
+    setWorkerNameBn(prof.nameBn || '');
+    setWorkerAvatarUrl(prof.avatarUrl || null);
+    setWorkerPhotoError(null);
+    setWorkerSkill(prof.mainSkill);
+    setWorkerCategory(prof.category);
+    setWorkerExperience(prof.experience);
+    setWorkerRate(prof.expectedRate);
+    setWorkerDistrict(prof.district);
+    setWorkerBio(prof.bio);
+    setWorkerBioBn(prof.bioBn || '');
+    setWorkerPortfolio(prof.portfolioUrl || '');
+    setWorkerPhone(prof.contactPhone || '');
+    setWorkerWhatsapp(prof.contactWhatsapp || '');
+    setWorkerEmail(prof.contactEmail || '');
+    setWorkerError(null);
+    setWorkerSuccess(null);
+    setActiveAdminTab('create-profiles');
+    setTimeout(() => {
+      document.getElementById('admin-worker-form')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  };
+
+  const handleWorkerPhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    // Copy FileList before clearing input value (Android Chrome fix)
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    const file = files[0];
+    if (!file) return;
+
+    setWorkerPhotoError(null);
+    setWorkerPhotoCompressing(true);
+    try {
+      const compressed = await compressProfilePhoto(file, 250);
+      setWorkerAvatarUrl(compressed);
+    } catch (err) {
+      setWorkerPhotoError(err instanceof Error ? err.message : 'Could not process photo.');
+    } finally {
+      setWorkerPhotoCompressing(false);
+    }
+  };
+
+  const handleWorkerSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (workerPhotoCompressing) return;
+
+    setWorkerError(null);
+    setWorkerSuccess(null);
+
+    if (workerName.trim().length < 2) {
+      setWorkerError('Please enter the worker name (at least 2 characters).');
+      return;
+    }
+    if (workerSkill.trim().length < 2) {
+      setWorkerError('Please enter the main skill (at least 2 characters).');
+      return;
+    }
+    if (workerBio.trim().length < 10) {
+      setWorkerError('Please enter a short bio (at least 10 characters).');
+      return;
+    }
+
+    setSavingWorker(true);
+    try {
+      const payload = {
+        name: workerName,
+        nameBn: workerNameBn,
+        avatarUrl: workerAvatarUrl,
+        mainSkill: workerSkill,
+        category: workerCategory,
+        experience: workerExperience,
+        expectedRate: workerRate,
+        district: workerDistrict,
+        bio: workerBio,
+        bioBn: workerBioBn,
+        portfolioUrl: workerPortfolio,
+        contactPhone: workerPhone,
+        contactWhatsapp: workerWhatsapp,
+        contactEmail: workerEmail,
+      };
+
+      if (editingProfileId) {
+        await updateAdminSkillProfile(editingProfileId, payload);
+        await onRefresh();
+        setWorkerSuccess(`Updated "${workerName.trim()}" successfully!`);
+        resetWorkerForm();
+      } else {
+        await createAdminSkillProfile(payload);
+        await onRefresh();
+        setWorkerSuccess(
+          `Created verified profile for "${workerName.trim()}"! It is now live on the Skill Profiles board.`
+        );
+        resetWorkerForm();
+      }
+    } catch (err) {
+      setWorkerError(err instanceof Error ? err.message : 'Failed to save skill profile.');
+    } finally {
+      setSavingWorker(false);
+    }
+  };
 
   const handleAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -306,6 +468,484 @@ export function AdminView({
           <span>Refresh Queue</span>
         </button>
       </div>
+
+      {/* Admin Workspace Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveAdminTab('moderation')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            activeAdminTab === 'moderation'
+              ? 'bg-emerald-700 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>
+            Moderation Console
+            {pendingJobs.length + pendingProfiles.length > 0
+              ? ` (${pendingJobs.length + pendingProfiles.length})`
+              : ''}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveAdminTab('create-profiles')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            activeAdminTab === 'create-profiles'
+              ? 'bg-emerald-700 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+          }`}
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>
+            👥 Create Skilled Profiles (Admin — up to 10) · {adminCreatedProfiles.length}/10+
+          </span>
+        </button>
+      </div>
+
+      {activeAdminTab === 'create-profiles' ? (
+        <div className="space-y-8">
+          <section
+            id="admin-worker-form"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <Users className="w-4 h-4" />
+                  <span>
+                    Admin Direct Publisher · Auto-Approved &amp; Verified ✓ ({adminCreatedProfiles.length} / 10+ created)
+                  </span>
+                </div>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {editingProfileId
+                    ? 'Edit Skilled Worker Profile · প্রোফাইল সম্পাদনা করুন'
+                    : 'Create Skilled Worker Profile · নতুন দক্ষ কর্মী যুক্ত করুন'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Add profiles for local skilled workers who do not have accounts yet. Every profile gets its own unique Firestore document ID so your own Admin profile is never overwritten.
+                </p>
+              </div>
+              {editingProfileId && (
+                <button
+                  type="button"
+                  onClick={resetWorkerForm}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 self-start cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancel Edit</span>
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleWorkerSubmit} className="space-y-5">
+              {/* Sharp 250x250 Profile Photo Upload */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center shrink-0">
+                  {workerAvatarUrl ? (
+                    <img
+                      src={workerAvatarUrl}
+                      alt="Worker profile preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Camera className="w-7 h-7 text-emerald-700 dark:text-emerald-400" />
+                  )}
+                </div>
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      Profile Photo (250×250 Sharp) · প্রোফাইল ছবি আপলোড করুন
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Auto center-cropped in browser without Firebase Storage (100% free plan compatible).
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="admin-worker-photo-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleWorkerPhotoChange}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="admin-worker-photo-input"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors cursor-pointer"
+                    >
+                      {workerPhotoCompressing ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {workerPhotoCompressing
+                          ? 'Compressing photo...'
+                          : workerAvatarUrl
+                          ? 'Change Photo'
+                          : 'Choose Photo'}
+                      </span>
+                    </label>
+                    {workerAvatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setWorkerAvatarUrl(null)}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 text-xs font-semibold hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove Photo</span>
+                      </button>
+                    )}
+                  </div>
+                  {workerPhotoError && (
+                    <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                      {workerPhotoError}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Worker Full Name (English) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={FIELD_LIMITS.nameMax}
+                    value={workerName}
+                    onChange={(e) => setWorkerName(e.target.value)}
+                    placeholder="e.g. Md. Karim Uddin"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    নাম (বাংলা, Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.nameMax}
+                    value={workerNameBn}
+                    onChange={(e) => setWorkerNameBn(e.target.value)}
+                    placeholder="যেমন: মো. করিম উদ্দিন"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Main Skill *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={FIELD_LIMITS.nameMax}
+                    value={workerSkill}
+                    onChange={(e) => setWorkerSkill(e.target.value)}
+                    placeholder="e.g. Home Electrician"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Category *
+                  </label>
+                  <select
+                    value={workerCategory}
+                    onChange={(e) => setWorkerCategory(e.target.value as WorkCategory)}
+                    className={INPUT_CLASS}
+                  >
+                    {WORK_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    District *
+                  </label>
+                  <select
+                    value={workerDistrict}
+                    onChange={(e) => setWorkerDistrict(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {DISTRICTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Experience *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={1}
+                    maxLength={FIELD_LIMITS.experienceMax}
+                    value={workerExperience}
+                    onChange={(e) => setWorkerExperience(e.target.value)}
+                    placeholder="e.g. 5 Years"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Expected Rate / Fee *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={FIELD_LIMITS.budgetMax}
+                    value={workerRate}
+                    onChange={(e) => setWorkerRate(e.target.value)}
+                    placeholder="e.g. 500 BDT / visit or Negotiable"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Bio / Services Description (English) *
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    minLength={10}
+                    maxLength={FIELD_LIMITS.bioMax}
+                    value={workerBio}
+                    onChange={(e) => setWorkerBio(e.target.value)}
+                    placeholder="Describe skills, service areas, and reliability..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    বিস্তারিত বিবরণ (বাংলা, Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={FIELD_LIMITS.bioMax}
+                    value={workerBioBn}
+                    onChange={(e) => setWorkerBioBn(e.target.value)}
+                    placeholder="কাজের অভিজ্ঞতা, এলাকা ও সেবার বিবরণ লিখুন..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    maxLength={FIELD_LIMITS.phoneMax}
+                    value={workerPhone}
+                    onChange={(e) => setWorkerPhone(e.target.value)}
+                    placeholder="01XXXXXXXXX"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    WhatsApp Number
+                  </label>
+                  <input
+                    type="tel"
+                    maxLength={FIELD_LIMITS.phoneMax}
+                    value={workerWhatsapp}
+                    onChange={(e) => setWorkerWhatsapp(e.target.value)}
+                    placeholder="8801XXXXXXXXX"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    maxLength={FIELD_LIMITS.emailMax}
+                    value={workerEmail}
+                    onChange={(e) => setWorkerEmail(e.target.value)}
+                    placeholder="worker@example.com"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Portfolio URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={FIELD_LIMITS.portfolioMax}
+                    value={workerPortfolio}
+                    onChange={(e) => setWorkerPortfolio(e.target.value)}
+                    placeholder="https://..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {workerError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/35 px-4 py-3 text-xs sm:text-sm font-medium text-red-800 dark:text-red-300"
+                >
+                  {workerError}
+                </div>
+              )}
+
+              {workerSuccess && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-900 dark:text-emerald-200"
+                >
+                  {workerSuccess}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                {editingProfileId && (
+                  <button
+                    type="button"
+                    onClick={resetWorkerForm}
+                    className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingWorker || workerPhotoCompressing}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {savingWorker || workerPhotoCompressing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                  <span>
+                    {workerPhotoCompressing
+                      ? 'Compressing photo...'
+                      : savingWorker
+                      ? editingProfileId
+                        ? 'Saving Changes...'
+                        : 'Creating Profile...'
+                      : editingProfileId
+                      ? 'Save Profile Changes'
+                      : 'Create & Verify Profile ✓'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* Admin-Created Worker Profiles List */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Admin-Created Worker Profiles ({adminCreatedProfiles.length} / 10+)
+              </h2>
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                Each profile uses a unique Firestore document ID
+              </span>
+            </div>
+
+            {adminCreatedProfiles.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-sm text-slate-600 dark:text-slate-300">
+                No extra skilled worker profiles created yet. Use the form above to add up to 10+ local workers — they appear immediately on the public Skill Profiles board as Verified ✓.
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
+                {adminCreatedProfiles.map((prof) => (
+                  <div
+                    key={prof.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <AdminAvatarThumb name={prof.name} avatarUrl={prof.avatarUrl} />
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            {prof.status}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{prof.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{prof.district}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono-tabular">{prof.expectedRate}</span>
+                          {prof.verified && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                                <BadgeCheck className="w-3.5 h-3.5" />
+                                <span>Verified</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {prof.name}
+                          {prof.nameBn ? ` (${prof.nameBn})` : ''} — {prof.mainSkill}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === prof.id}
+                        onClick={() => startEditProfile(prof)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === prof.id}
+                        onClick={() =>
+                          handleAction(prof.id, async () => {
+                            await deleteSkillProfile(prof.id);
+                            if (editingProfileId === prof.id) resetWorkerForm();
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/70 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="space-y-8">
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -796,6 +1436,15 @@ export function AdminView({
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={busyId === prof.id}
+                    onClick={() => startEditProfile(prof)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={aiCheckingId === prof.id || busyId === prof.id}
                     onClick={() => handleRecheckProfileAi(prof)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-60"
@@ -1041,68 +1690,20 @@ export function AdminView({
           </div>
         )}
       </section>
-      {/* Photo Inspection Modal for Admin */}
-      {photoPreview && photoPreview.images.length > 0 && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Inspect uploaded job photo"
-        >
-          <div className="w-full max-w-3xl flex items-center justify-between text-white mb-3">
-            <span className="text-xs sm:text-sm font-semibold truncate pr-4">
-              {photoPreview.title} ({photoPreview.index + 1} / {photoPreview.images.length})
-            </span>
-            <button
-              type="button"
-              onClick={() => setPhotoPreview(null)}
-              aria-label="Close photo preview"
-              className="w-9 h-9 rounded-lg bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="relative w-full max-w-3xl flex items-center justify-center">
-            {photoPreview.images.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setPhotoPreview((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          index: (prev.index - 1 + prev.images.length) % prev.images.length,
-                        }
-                      : null
-                  )
-                }
-                aria-label="Previous photo"
-                className="absolute left-2 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-            <img
-              src={photoPreview.images[photoPreview.index]}
-              alt={`${photoPreview.title} attachment preview`}
-              className="max-h-[80vh] max-w-full object-contain rounded-lg"
-            />
-            {photoPreview.images.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setPhotoPreview((prev) =>
-                    prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
-                  )
-                }
-                aria-label="Next photo"
-                className="absolute right-2 w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-800 cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
-          </div>
         </div>
+      )}
+
+      {/* Zoomable Photo Inspection Lightbox for Admin */}
+      {photoPreview && photoPreview.images.length > 0 && (
+        <ZoomableImageLightbox
+          title={photoPreview.title}
+          images={photoPreview.images}
+          index={photoPreview.index}
+          onIndexChange={(next) =>
+            setPhotoPreview((prev) => (prev ? { ...prev, index: next } : null))
+          }
+          onClose={() => setPhotoPreview(null)}
+        />
       )}
     </div>
   );

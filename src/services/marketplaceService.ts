@@ -208,9 +208,9 @@ export async function createJobListing(input: CreateJobInput): Promise<string> {
         .slice(0, 5)
     : [];
   for (const img of cleanImages) {
-    if (img.length >= 80000) {
+    if (img.length >= 155000) {
       throw new Error(
-        'One of the uploaded job photos exceeds 80,000 characters. Please remove it or upload a smaller image.'
+        'One of the uploaded job photos exceeds 155,000 characters (~155 KB). Please remove it or upload a smaller image.'
       );
     }
   }
@@ -540,6 +540,135 @@ export async function upsertSkillProfile(input: UpsertSkillProfileInput): Promis
       input.existingId ? OperationType.UPDATE : OperationType.CREATE,
       path
     );
+  }
+}
+
+export interface AdminSkillProfileInput {
+  name: string;
+  nameBn?: string;
+  avatarUrl?: string | null;
+  mainSkill: string;
+  category: WorkCategory;
+  experience: string;
+  expectedRate: string;
+  district: string;
+  bio: string;
+  bioBn?: string;
+  portfolioUrl?: string;
+  contactPhone?: string;
+  contactWhatsapp?: string;
+  contactEmail?: string;
+}
+
+/**
+ * Creates a separate approved & verified Skill Profile using an auto-generated
+ * Firestore document ID (addDoc), never overwriting the Admin's own profile.
+ */
+export async function createAdminSkillProfile(
+  input: AdminSkillProfileInput
+): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Admin sign-in is required.');
+  }
+
+  const cleanOptional = (val: string | null | undefined, max: number) => {
+    const trimmed = (val || '').trim();
+    return trimmed ? trimmed.slice(0, max) : undefined;
+  };
+
+  const trimmedAvatar = (input.avatarUrl || '').trim();
+  if (trimmedAvatar.length > 100000) {
+    throw new Error('Profile photo is too large. Please upload a smaller image.');
+  }
+
+  const createPayload: Record<string, unknown> = {
+    name: input.name.trim().slice(0, FIELD_LIMITS.nameMax),
+    mainSkill: input.mainSkill.trim().slice(0, FIELD_LIMITS.nameMax),
+    category: input.category,
+    experience: input.experience.trim().slice(0, FIELD_LIMITS.experienceMax),
+    expectedRate: input.expectedRate.trim().slice(0, FIELD_LIMITS.budgetMax),
+    district: input.district.trim().slice(0, FIELD_LIMITS.districtMax),
+    bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
+    aiReview: {
+      verdict: 'safe',
+      score: 100,
+      summaryBn: 'অ্যাডমিন সরাসরি যাচাই করে এই দক্ষ কর্মী প্রোফাইলটি যুক্ত করেছেন।',
+      summaryEn: 'Created and directly verified by the site Admin.',
+    },
+    verified: true,
+    status: 'approved',
+    authorId: user.uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (trimmedAvatar.length > 0) {
+    createPayload.avatarUrl = trimmedAvatar;
+  }
+
+  const optFields: Array<[string, string | undefined]> = [
+    ['nameBn', cleanOptional(input.nameBn, FIELD_LIMITS.nameMax)],
+    ['bioBn', cleanOptional(input.bioBn, FIELD_LIMITS.bioMax)],
+    ['portfolioUrl', cleanOptional(input.portfolioUrl, FIELD_LIMITS.portfolioMax)],
+    ['contactPhone', cleanOptional(input.contactPhone, FIELD_LIMITS.phoneMax)],
+    ['contactWhatsapp', cleanOptional(input.contactWhatsapp, FIELD_LIMITS.phoneMax)],
+    ['contactEmail', cleanOptional(input.contactEmail, FIELD_LIMITS.emailMax)],
+  ];
+  for (const [key, val] of optFields) {
+    if (val !== undefined) createPayload[key] = val;
+  }
+
+  const path = 'skillProfiles';
+  try {
+    const docRef = await addDoc(collection(db, path), createPayload);
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAdminSkillProfile(
+  profileId: string,
+  input: AdminSkillProfileInput
+): Promise<void> {
+  const cleanOptional = (val: string | null | undefined, max: number) => {
+    const trimmed = (val || '').trim();
+    return trimmed ? trimmed.slice(0, max) : null;
+  };
+
+  const trimmedAvatar =
+    input.avatarUrl === null ? null : input.avatarUrl !== undefined ? input.avatarUrl.trim() : undefined;
+  if (typeof trimmedAvatar === 'string' && trimmedAvatar.length > 100000) {
+    throw new Error('Profile photo is too large. Please upload a smaller image.');
+  }
+
+  const updatePayload: Record<string, unknown> = {
+    name: input.name.trim().slice(0, FIELD_LIMITS.nameMax),
+    mainSkill: input.mainSkill.trim().slice(0, FIELD_LIMITS.nameMax),
+    category: input.category,
+    experience: input.experience.trim().slice(0, FIELD_LIMITS.experienceMax),
+    expectedRate: input.expectedRate.trim().slice(0, FIELD_LIMITS.budgetMax),
+    district: input.district.trim().slice(0, FIELD_LIMITS.districtMax),
+    bio: input.bio.trim().slice(0, FIELD_LIMITS.bioMax),
+    nameBn: cleanOptional(input.nameBn, FIELD_LIMITS.nameMax),
+    bioBn: cleanOptional(input.bioBn, FIELD_LIMITS.bioMax),
+    portfolioUrl: cleanOptional(input.portfolioUrl, FIELD_LIMITS.portfolioMax),
+    contactPhone: cleanOptional(input.contactPhone, FIELD_LIMITS.phoneMax),
+    contactWhatsapp: cleanOptional(input.contactWhatsapp, FIELD_LIMITS.phoneMax),
+    contactEmail: cleanOptional(input.contactEmail, FIELD_LIMITS.emailMax),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (trimmedAvatar !== undefined) {
+    updatePayload.avatarUrl = trimmedAvatar || null;
+  }
+
+  const path = `skillProfiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'skillProfiles', profileId), updatePayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

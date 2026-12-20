@@ -77,11 +77,11 @@ service cloud.firestore {
         || (
           data.images is list
           && data.images.size() <= 5
-          && (data.images.size() < 1 || (data.images[0] is string && data.images[0].size() <= 100000))
-          && (data.images.size() < 2 || (data.images[1] is string && data.images[1].size() <= 100000))
-          && (data.images.size() < 3 || (data.images[2] is string && data.images[2].size() <= 100000))
-          && (data.images.size() < 4 || (data.images[3] is string && data.images[3].size() <= 100000))
-          && (data.images.size() < 5 || (data.images[4] is string && data.images[4].size() <= 100000))
+          && (data.images.size() < 1 || (data.images[0] is string && data.images[0].size() <= 180000))
+          && (data.images.size() < 2 || (data.images[1] is string && data.images[1].size() <= 180000))
+          && (data.images.size() < 3 || (data.images[2] is string && data.images[2].size() <= 180000))
+          && (data.images.size() < 4 || (data.images[3] is string && data.images[3].size() <= 180000))
+          && (data.images.size() < 5 || (data.images[4] is string && data.images[4].size() <= 180000))
         );
     }
 
